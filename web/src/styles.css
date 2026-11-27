@@ -849,3 +849,31 @@ li.is-archived { opacity: .6; }
 .lost-form { margin-bottom: 20px; }
 .tag--big { font-size: 14px; padding: 8px 10px; align-self: flex-start; }
 .subhead { font-size: 14px; margin-top: 8px; }
+
+/* ---- Search, filters, import, duplicates ------------------------------------- */
+
+.global-search { position: relative; flex: 1; max-width: 340px; min-width: 160px; }
+.global-search input { width: 100%; padding: 6px 11px; border: 1px solid var(--ui-input-border); border-radius: 8px; background: var(--ui-bg); font-size: 14px; }
+.global-search input:focus { outline: 3px solid var(--ui-focus); border-color: var(--ui-accent); background: var(--ui-surface); }
+.global-search__menu {
+  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: min(440px, 90vw); max-height: 70vh; overflow-y: auto;
+  background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: 10px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); padding: 4px;
+}
+.global-search__group { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ui-muted); font-weight: 700; padding: 8px 10px 2px; }
+.saved-filters { margin: -8px 0 14px; }
+.chip--saved { display: inline-flex; align-items: center; padding: 0; overflow: hidden; }
+.chip--saved button { border: 0; background: none; padding: 3px 4px 3px 11px; font: inherit; color: inherit; cursor: pointer; }
+.chip--saved .chip__x { padding: 3px 9px 3px 4px; }
+.filter-builder { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 16px 20px; }
+.filter-builder__match { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.filter-rule { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.filter-rule select, .filter-rule input, .filter-builder__match select {
+  padding: 7px 9px; border: 1px solid var(--ui-input-border); border-radius: 8px; background: var(--ui-surface);
+}
+.filter-rule input { min-width: 160px; }
+.mapping select { padding: 6px 8px; border: 1px solid var(--ui-input-border); border-radius: 7px; background: var(--ui-surface); max-width: 280px; }
+.merge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.merge-card { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--ui-border); border-radius: 9px; }
+.merge-card.is-keep { border-color: var(--ui-success); box-shadow: 0 0 0 2px var(--ui-success-soft); }
+.merge-card.is-out { opacity: .5; }
+@media (max-width: 760px) { .global-search { order: 5; max-width: none; flex-basis: 100%; } }

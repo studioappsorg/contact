@@ -323,3 +323,50 @@ export interface BoardColumn extends Omit<PipelineStage, 'deals'> {
   deals: Deal[];
   count: number;
 }
+
+export interface FilterRule {
+  field: string;
+  op: string;
+  value?: unknown;
+}
+
+export interface FilterDefinition {
+  match: 'all' | 'any';
+  rules: FilterRule[];
+}
+
+export interface SavedFilter {
+  id: string;
+  name: string;
+  definition: FilterDefinition;
+  q: string;
+  order: string;
+  shared: boolean;
+  owner_user_id: string | null;
+}
+
+export interface ImportUpload {
+  id: string;
+  filename: string;
+  rows: number;
+  headers: string[];
+  sample: string[][];
+  mapping: Record<string, string>;
+  targets: Record<string, string>;
+}
+
+export interface ImportResult {
+  rows: number;
+  created: number;
+  updated: number;
+  skipped: number;
+  problems: Array<{ row: number; error: string }>;
+  dry_run: boolean;
+}
+
+export interface SearchResults {
+  people: PersonSummary[];
+  organisations: Array<{ id: string; name: string; website: string }>;
+  deals: Array<{ id: string; title: string; status: string }>;
+  notes: Array<{ id: string; type: string; subject: string; snippet: string; occurred_at: string; person_id: string | null; organisation_id: string | null; deal_id: string | null; person_name: string | null }>;
+}

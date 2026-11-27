@@ -1,7 +1,7 @@
 /** Deals: the board (drag between stages), the list, a deal's page and its form. */
 
 import { useEffect, useState } from 'preact/hooks';
-import { api, type BoardColumn, type Deal, type PipelineStage } from '../api';
+import { api, apiUrl, type BoardColumn, type Deal, type PipelineStage } from '../api';
 import { OrganisationPicker, PersonPicker } from '../components';
 import { memberName, useDirty, useMembers, useTitle } from '../hooks';
 import { prefsBoolean } from '../prefsx';
@@ -43,6 +43,7 @@ export function Deals() {
                         <button type="button" class={!mine ? 'is-active' : ''} onClick={() => setMine(false)}>Everyone's</button>
                         <button type="button" class={mine ? 'is-active' : ''} onClick={() => setMine(true)}>Mine</button>
                       </div>
+                      <a class="btn btn--plain" href={apiUrl('/export/deals.csv')} download>Export</a>
                       <Button variant="primary" onClick={() => navigate('/deals/new')}>New deal</Button>
                     </>
                   )} />

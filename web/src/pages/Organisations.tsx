@@ -1,7 +1,7 @@
 /** Organisations: list, page and form. */
 
 import { useState } from 'preact/hooks';
-import { api, type Address, type FieldValue, type Organisation, type OrganisationSummary } from '../api';
+import { api, apiUrl, type Address, type FieldValue, type Organisation, type OrganisationSummary } from '../api';
 import { FieldInputs, PersonPicker, Tags, TagInput, formatFieldValue } from '../components';
 import { memberName, useDirty, useFields, useMembers, useTitle } from '../hooks';
 import { Link, navigate, useQuery } from '../router';
@@ -26,7 +26,12 @@ export function Organisations() {
   return (
     <>
       <PageHeader title="Organisations" intro="The businesses and groups your people belong to."
-                  actions={<Button variant="primary" onClick={() => navigate('/organisations/new')}>Add organisation</Button>} />
+                  actions={(
+                    <>
+                      <a class="btn btn--plain" href={apiUrl(`/export/organisations.csv?${params}`)} download>Export</a>
+                      <Button variant="primary" onClick={() => navigate('/organisations/new')}>Add organisation</Button>
+                    </>
+                  )} />
       <div class="toolbar">
         <input class="search" type="search" placeholder="Search name, website or email" value={q}
                onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search organisations" />

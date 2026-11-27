@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0
+
+- Import people from CSV: columns matched automatically (editable), organisations found or
+  created, stage, tags, address, consent and custom fields; "check first" dry run; existing
+  people matched by email or phone and filled in, skipped or added again. 5,000 rows in about
+  a second; the whole file goes in or none of it.
+- Export people (the current filter), organisations and deals as CSV, with custom fields.
+- Duplicates: people sharing an email, phone or name, side by side; merge keeps every email,
+  phone, address, tag, field, organisation, note, task and deal, and the most careful consent.
+- Global search in the app bar (press /): people, organisations, deals, notes and calls.
+- Filter builder (all/any of: stage, tag, owner, permission, last contact, added, open deals
+  or tasks, name, job title, email, phone, address, custom fields) and shared saved filters,
+  e.g. "Leads with no contact in 14 days". Sort by longest since contact.
+
 ## 0.5.0
 
 - Deals: title, value and currency, person and/or organisation, expected close, owner, notes.

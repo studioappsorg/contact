@@ -10,6 +10,8 @@ import { startTaskBadge } from '../tasks';
 import { Account } from './Account';
 import { AllAccounts, NoAccount } from './Accounts';
 import { NotFound } from './NotFound';
+import { ImportPeople } from './Import';
+import { Duplicates } from './Duplicates';
 import { DealDetail, Deals, EditDeal, NewDeal } from './Deals';
 import { EditOrganisation, NewOrganisation, OrganisationDetail, Organisations } from './Organisations';
 import { People } from './People';
@@ -26,6 +28,8 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/today', () => <Today />],
   ['/people', () => <People />],
   ['/people/new', () => <NewPerson />],
+  ['/people/import', () => <ImportPeople />],
+  ['/people/duplicates', () => <Duplicates />],
   ['/people/:id/edit', (p) => <EditPerson key={p.id} id={p.id!} />],
   ['/people/:id', (p) => <PersonDetail key={p.id} id={p.id!} />],
   ['/organisations', () => <Organisations />],

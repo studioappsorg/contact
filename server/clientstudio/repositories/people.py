@@ -370,6 +370,7 @@ def list_people(
     owner: str | None = None,
     order: str = "name",
     filters: dict[str, str] | None = None,
+    rules: Any = None,
 ) -> dict[str, Any]:
     where = "p.deleted_at IS NULL"
     params: list[Any] = []
@@ -396,9 +397,18 @@ def list_people(
             sql, extra = FILTERS[name](value)
             where += f" AND {sql}"
             params += extra
+    if rules is not None:
+        from .rules import where as rules_where
+
+        sql, extra = rules_where(conn, rules)
+        if sql:
+            where += f" AND {sql}"
+            params += extra
 
     if order == "recent":
         columns, key, descending = ["p.updated_at", "p.id"], ["updated_at", "id"], True
+    elif order == "last_activity":
+        columns, key, descending = ["COALESCE(p.last_activity_at, '')", "p.id"], ["la", "id"], False
     elif order == "created":
         columns, key, descending = ["p.created_at", "p.id"], ["created_at", "id"], True
     else:
@@ -406,18 +416,20 @@ def list_people(
     clause, extra = after_clause(columns, page.after, descending)
     direction = "DESC" if descending else "ASC"
     rows = conn.execute(
-        f"SELECT p.id, p.sort_name, p.updated_at, p.created_at FROM people p WHERE {where}{clause}"
+        f"SELECT p.id, p.sort_name, p.updated_at, p.created_at, COALESCE(p.last_activity_at, '') AS la"
+        f" FROM people p WHERE {where}{clause}"
         f" ORDER BY {', '.join(f'{c} {direction}' for c in columns)} LIMIT ?",
         (*params, *extra, page.limit + 1),
     ).fetchall()
     items = []
     for r in rows:
         item = summary(conn, r["id"])
-        item.update({"sort_name": r["sort_name"]})
+        item.update({"sort_name": r["sort_name"], "la": r["la"]})
         items.append(item)
     result = page.result(items, key)
     for item in result["data"]:
         item.pop("sort_name", None)
+        item.pop("la", None)
     return result
 
 

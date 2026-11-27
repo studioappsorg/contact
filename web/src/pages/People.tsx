@@ -1,10 +1,11 @@
 import { useState } from 'preact/hooks';
-import type { PersonSummary } from '../api';
+import { api, apiUrl, type FilterDefinition, type PersonSummary, type SavedFilter } from '../api';
+import { FilterBuilder, saveFilter } from '../filters';
 import { StageBadge, Tags } from '../components';
 import { memberName, useMembers, useStages, useTitle } from '../hooks';
 import { Link, navigate, useQuery } from '../router';
 import { useSession } from '../session';
-import { Button, EmptyState, formatDate, Notice, PageHeader, useDebounced, usePaged } from '../ui';
+import { Button, EmptyState, formatDate, Notice, PageHeader, useDebounced, useLoad, usePaged } from '../ui';
 
 export const CONSENT_FILTERS: Array<[string, string]> = [
   ['', 'Any consent'],
@@ -28,6 +29,10 @@ export function People() {
   const [tag, setTag] = useState(query.get('tag') ?? '');
   const [consent, setConsent] = useState(query.get('consent') ?? '');
   const organisation = query.get('organisation') ?? '';
+  const [rules, setRules] = useState<FilterDefinition>({ match: 'all', rules: [] });
+  const [building, setBuilding] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<string | null>(null);
+  const [saved, reloadSaved] = useLoad(() => api<{ data: SavedFilter[] }>('/filters'));
   const term = useDebounced(q);
   const params = new URLSearchParams({ order });
   if (term) params.set('q', term);
@@ -36,13 +41,41 @@ export function People() {
   if (tag) params.set('tag', tag);
   if (consent) params.set('consent', consent);
   if (organisation) params.set('organisation', organisation);
+  if (rules.rules.length) params.set('rules', JSON.stringify(rules));
   const list = usePaged<PersonSummary>(`/people?${params}`);
-  const filtered = Boolean(term || owner || stage || tag || consent || organisation);
+  const filtered = Boolean(term || owner || stage || tag || consent || organisation || rules.rules.length);
+  const applySaved = (f: SavedFilter) => {
+    if (activeFilter === f.id) { setActiveFilter(null); setRules({ match: 'all', rules: [] }); return; }
+    setActiveFilter(f.id); setRules(f.definition); setQ(f.q); if (f.order) setOrder(f.order); setBuilding(false);
+  };
+  const removeSaved = async (f: SavedFilter) => {
+    if (!confirm(`Delete the saved filter “${f.name}”?`)) return;
+    await api(`/filters/${f.id}`, 'DELETE');
+    if (activeFilter === f.id) { setActiveFilter(null); setRules({ match: 'all', rules: [] }); }
+    reloadSaved();
+  };
 
   return (
     <>
       <PageHeader title="People" intro="Everyone you deal with: leads, clients and contacts."
-                  actions={<Button variant="primary" onClick={() => navigate('/people/new')}>Add person</Button>} />
+                  actions={(
+                    <>
+                      <Button onClick={() => navigate('/people/import')}>Import</Button>
+                      <a class="btn btn--plain" href={apiUrl(`/export/people.csv?${params}`)} download>Export</a>
+                      <Button onClick={() => navigate('/people/duplicates')}>Duplicates</Button>
+                      <Button variant="primary" onClick={() => navigate('/people/new')}>Add person</Button>
+                    </>
+                  )} />
+      {saved.state === 'ready' && saved.data.data.length > 0 && (
+        <div class="chips saved-filters" aria-label="Saved filters">
+          {saved.data.data.map((f) => (
+            <span key={f.id} class={`chip chip--saved${activeFilter === f.id ? ' is-active' : ''}`}>
+              <button type="button" onClick={() => applySaved(f)}>{f.name}</button>
+              <button type="button" class="chip__x" aria-label={`Delete ${f.name}`} onClick={() => void removeSaved(f)}>×</button>
+            </span>
+          ))}
+        </div>
+      )}
       <div class="toolbar">
         <input class="search" type="search" placeholder="Search name, email, phone or job title" value={q}
                onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search people" />
@@ -64,8 +97,18 @@ export function People() {
           <option value="name">By name</option>
           <option value="recent">Recently changed</option>
           <option value="created">Newest first</option>
+          <option value="last_activity">Longest since contact</option>
         </select>
+        <Button onClick={() => setBuilding(!building)}>{rules.rules.length ? `Filter (${rules.rules.length})` : 'Filter…'}</Button>
       </div>
+      {building && (
+        <FilterBuilder value={rules} onApply={(d) => { setRules(d); setActiveFilter(null); }}
+                       onSave={(d) => {
+                         const name = prompt('Name this filter', 'My filter');
+                         if (!name?.trim()) return;
+                         void saveFilter(name.trim(), d, term, order).then((f) => { reloadSaved(); setRules(d); setActiveFilter(f.id); setBuilding(false); });
+                       }} />
+      )}
       {(tag || organisation) && (
         <p class="filter-note">
           {tag && <>Tagged <span class="tag">{tag}</span> <button type="button" class="link-btn" onClick={() => setTag('')}>clear</button></>}

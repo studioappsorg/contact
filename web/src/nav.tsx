@@ -12,6 +12,7 @@ import { useEmbedded } from './hooks';
 import { Link, navigate, usePath } from './router';
 import { useIsOwner, useSession } from './session';
 import { useTheme } from './theme';
+import { GlobalSearch } from './search';
 
 export interface NavItem {
   href: string;
@@ -58,6 +59,7 @@ export function AppBar() {
           </Link>
         ))}
       </nav>
+      <GlobalSearch />
       <div class="app-bar__user">
         <AccountMenu />
         {!embedded && (

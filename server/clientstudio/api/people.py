@@ -10,7 +10,7 @@ from .. import audit
 from ..db import transaction
 from ..deps import Db, IdempotencyKey, ReadKey, WriteKey, fingerprint, run_write
 from ..paging import Paging
-from ..repositories import model, people
+from ..repositories import model, people, rules
 
 router = APIRouter(prefix="/people", tags=["People"])
 
@@ -23,10 +23,11 @@ def list_people(
     page: Paging,
     q: Annotated[str, Query(max_length=200, description="Name, email, phone or job title")] = "",
     owner: Annotated[str | None, Query(description="A user id, or `none`")] = None,
-    order: Literal["name", "recent", "created"] = "name",
+    order: Literal["name", "recent", "created", "last_activity"] = "name",
+    rules_json: Annotated[str | None, Query(alias="rules", description="A filter definition (JSON)")] = None,
 ) -> dict[str, Any]:
     filters = {k: v for k, v in request.query_params.items() if k in people.FILTERS}
-    return people.list_people(conn, page, q=q, owner=owner, order=order, filters=filters)
+    return people.list_people(conn, page, q=q, owner=owner, order=order, filters=filters, rules=rules.parse(rules_json))
 
 
 @router.post("", status_code=201, summary="Add a person")
