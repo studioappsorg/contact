@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, field_validator
 
-from .. import audit, clock
+from .. import audit, clock, events
 from ..auth import Principal
 from ..db import now
 from ..errors import ProblemError, not_found
@@ -223,6 +223,8 @@ def complete(conn: sqlite3.Connection, who: Principal | None, task_id: str, done
         ("done" if done else "open", moment if done else None, who.id if who and done else None, moment, task_id),
     )
     audit.record(conn, who, "task", task_id, "completed" if done else "reopened")
+    if done:
+        events.emit(conn, "task.completed", view(conn, task_id))
     if done and (row["person_id"] or row["organisation_id"] or row["deal_id"]):
         activities.add(
             conn,

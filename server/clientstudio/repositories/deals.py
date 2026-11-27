@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, field_validator
 
-from .. import audit
+from .. import audit, events
 from ..auth import Principal
 from ..db import now
 from ..errors import ProblemError, not_found
@@ -301,6 +301,7 @@ def create(conn: sqlite3.Connection, who: Principal | None, body: DealIn) -> str
         organisation_id=body.organisation_id,
         deal_id=deal_id,
     )
+    events.emit(conn, "deal.created", view(conn, deal_id))
     return deal_id
 
 
@@ -392,6 +393,10 @@ def _set_stage(
         deal_id=deal_id,
         payload={"from": old, "to": target["name"]},
     )
+    if status in ("won", "lost"):
+        events.emit(conn, f"deal.{status}", view(conn, deal_id))
+    elif row["status"] != "open":
+        events.emit(conn, "deal.reopened", view(conn, deal_id))
 
 
 def won(conn: sqlite3.Connection, who: Principal | None, deal_id: str) -> None:

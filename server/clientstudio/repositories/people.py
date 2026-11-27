@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from pydantic import EmailStr, Field
 
-from .. import audit
+from .. import audit, events
 from ..auth import Principal
 from ..db import now
 from ..errors import ProblemError, not_found
@@ -290,6 +290,7 @@ def create(conn: sqlite3.Connection, who: Principal | None, body: PersonCreate) 
     _resort(conn, person_id)
     audit.record(conn, who, "person", person_id, "created", {"name": [None, view(conn, person_id)["name"]]})
     activities.system(conn, who, f"Added to ClientStudio ({body.source})", person_id=person_id)
+    events.emit(conn, "contact.created", summary(conn, person_id))
     if body.consent:
         model.set_consent(conn, who, person_id, body.consent)
     return person_id
@@ -329,6 +330,7 @@ def update(conn: sqlite3.Connection, who: Principal | None, person_id: str, body
     if changes:
         conn.execute("UPDATE people SET updated_at = ? WHERE id = ?", (now(), person_id))
         audit.record(conn, who, "person", person_id, "updated", changes)
+        events.emit(conn, "contact.updated", summary(conn, person_id) | {"changed": sorted(changes)})
         if "stage" in changes:
             new_stage = after["stage"]["name"] if after["stage"] else "none"
             activities.system(
@@ -352,6 +354,7 @@ def delete(conn: sqlite3.Connection, who: Principal | None, person_id: str) -> N
     name = view(conn, person_id)["name"]
     conn.execute("UPDATE people SET deleted_at = ?, updated_at = ? WHERE id = ?", (now(), now(), person_id))
     audit.record(conn, who, "person", person_id, "deleted", {"name": [name, None]})
+    events.emit(conn, "contact.deleted", {"id": person_id, "name": name})
 
 
 def touch(conn: sqlite3.Connection, person_id: str) -> None:

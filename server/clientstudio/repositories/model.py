@@ -410,6 +410,26 @@ def set_consent(
             source_app=origin,
             user_name=name,
         )
+        from .. import events
+
+        events.emit(
+            conn,
+            "consent.changed",
+            {
+                "person_id": person_id,
+                **consent_of(conn, person_id),
+                "changed": sorted(changed),
+                "source": body.source,
+                "origin": origin,
+            },
+        )
+        if body.do_not_contact or body.do_not_email or body.marketing_consent == "withdrawn":
+            emails = [
+                r["email"] for r in conn.execute("SELECT email FROM person_emails WHERE person_id = ?", (person_id,))
+            ]
+            events.emit(
+                conn, "suppression.changed", {"person_id": person_id, "emails": emails, **consent_of(conn, person_id)}
+            )
         if body.do_not_contact or body.do_not_email:
             from .sequences import stop_for_person
 

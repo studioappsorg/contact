@@ -10,14 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import RedirectResponse
 
-from . import (  # noqa: F401  (importing them registers their worker jobs)
-    __version__,
-    digest,
-    errors,
-    imapsync,
-    sequencer,
-    web,
-)
+from . import __version__, errors, jobs, web
 from .accounts import LoginThrottle
 from .api import (
     accounts,
@@ -26,6 +19,7 @@ from .api import (
     data,
     deals,
     email,
+    integrations,
     keys,
     model,
     organisations,
@@ -58,6 +52,7 @@ FEATURES = [
     deals,
     activities,
     model,
+    integrations,
 ]
 
 
@@ -92,6 +87,7 @@ def create_app(config: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     app.state.settings = config
+    app.state.jobs = [job.name for job in jobs.JOBS]
     app.state.login_throttle = LoginThrottle()
     errors.install(app)
 
@@ -113,6 +109,7 @@ def create_app(config: Settings | None = None) -> FastAPI:
     for module in FEATURES:
         v1.include_router(module.router)
     app.include_router(v1)
+    app.include_router(integrations.public, prefix=prefix)
     if prefix:
 
         @app.get(prefix, include_in_schema=False)

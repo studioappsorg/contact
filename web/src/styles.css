@@ -922,3 +922,9 @@ li.is-archived { opacity: .6; }
 .enrolment-step--failed strong { color: var(--ui-danger); }
 .bulk { position: relative; }
 .bulk__menu { right: 0; left: auto; min-width: 240px; }
+
+/* ---- Studio apps settings ---------------------------------------------------- */
+
+.list-link { justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--ui-border); width: 100%; }
+.list-links { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.list-links .add-row select, .list-links .add-row input { padding: 7px 9px; border: 1px solid var(--ui-input-border); border-radius: 8px; background: var(--ui-surface); }

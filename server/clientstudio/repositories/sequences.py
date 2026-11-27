@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator
 
-from .. import audit, clock
+from .. import audit, clock, events
 from ..auth import Principal
 from ..db import now
 from ..errors import ProblemError, not_found
@@ -414,6 +414,11 @@ def enrol(conn: sqlite3.Connection, who: Principal | None, body: EnrolIn) -> dic
             payload={"enrolment_id": enrolment_id},
         )
         result["enrolled"].append({"person_id": person_id, "enrolment_id": enrolment_id})
+        events.emit(
+            conn,
+            "sequence.enrolled",
+            {"person_id": person_id, "enrolment_id": enrolment_id, "sequence": {"id": seq["id"], "name": seq["name"]}},
+        )
     return result
 
 
@@ -536,6 +541,16 @@ def stop(conn: sqlite3.Connection, who: Principal | None, enrolment_id: str, rea
         (enrolment_id,),
     )
     seq = _seq(conn, e["sequence_id"])
+    events.emit(
+        conn,
+        "sequence.stopped",
+        {
+            "person_id": e["person_id"],
+            "enrolment_id": enrolment_id,
+            "sequence": {"id": seq["id"], "name": seq["name"]},
+            "reason": reason,
+        },
+    )
     activities.system(
         conn,
         who,

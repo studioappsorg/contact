@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import Field
 
-from .. import audit
+from .. import audit, events
 from ..auth import Principal
 from ..db import now
 from ..errors import ProblemError
@@ -155,3 +155,4 @@ def merge(conn: sqlite3.Connection, who: Principal | None, body: MergeIn) -> Non
         audit.record(conn, who, "person", o["id"], "merged", {"into": [None, body.keep_id]})
     audit.record(conn, who, "person", body.keep_id, "merged", {"from": [None, merged_ids]})
     activities.system(conn, who, f"Merged with {moved}", person_id=body.keep_id, payload={"merged": merged_ids})
+    events.emit(conn, "contact.merged", {"id": body.keep_id, "merged": merged_ids})

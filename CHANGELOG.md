@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.0
+
+- MailStudio connection (Settings → Studio apps): do-not-email and withdrawn marketing here
+  suppress people there; unsubscribes, bounces and spam reports there become do-not-email
+  here. "No" always wins. Checked every minute, with Sync now.
+- Linked lists: everyone with a tag, or in a saved filter, who agreed to marketing is kept on
+  a MailStudio list. People ClientStudio took off a list aren't marked as unsubscribed.
+- Events API (`/api/v1/events`) for LedgerStudio, FormStudio, BookingStudio and MailStudio:
+  each event finds or adds the person and lands on their timeline with an "Open in…" link.
+- Contacts lookup and upsert, and a suppressions feed, for the other apps.
+- Rules for what happens when something arrives: set a stage, add tags, start a sequence.
+- Webhooks: signed (HMAC-SHA256), retried for a day, with a test button and delivery counts.
+- Your website: an enquiry endpoint for listed sites only (CORS, honeypot, rate limit), with
+  tags and a stage for new enquiries, and a ready-made form to paste in.
+- Sequence steps that use a MailStudio Series wait until MailStudio has Series.
+
 ## 0.8.0
 
 - Personal sequences: steps (email or task) a number of days after the step before or after

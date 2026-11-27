@@ -2,10 +2,11 @@
 
 import { useState } from 'preact/hooks';
 import { api, type ApiKey, type GeneralSettings } from '../api';
-import { useTitle } from '../hooks';
+import { useStages, useTitle } from '../hooks';
 import { FieldsCard, StagesCard, TagsCard } from './SettingsModel';
 import { EmailCard } from './SettingsEmail';
 import { PipelineCard } from './SettingsPipeline';
+import { RulesCard, StudioAppsCard, WebhooksCard, WebsiteCard } from './SettingsApps';
 import { useSession } from '../session';
 import { Button, Checkbox, CopyText, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
@@ -15,6 +16,7 @@ const WEEKDAYS: Array<[string, string]> = [
 
 export function SettingsPage() {
   useTitle('Settings');
+  const stages = useStages();
   return (
     <>
       <PageHeader title="Settings" intro="How ClientStudio works for this account." />
@@ -26,6 +28,10 @@ export function SettingsPage() {
         <PipelineCard />
         <FieldsCard />
         <TagsCard />
+        <StudioAppsCard />
+        <RulesCard stages={stages} />
+        <WebsiteCard stages={stages} />
+        <WebhooksCard />
         <ApiKeys />
       </div>
     </>
