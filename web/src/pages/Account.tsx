@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks';
 import { api } from '../api';
 import { useTitle } from '../hooks';
 import { useSession } from '../session';
-import { Button, Field, Notice, PageHeader, useSubmit } from '../ui';
+import { Button, Checkbox, Field, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
 export function Account() {
   useTitle('Your login');
@@ -40,7 +40,36 @@ export function Account() {
           <Field label="New password" type="password" value={next} onValue={setNext} required autoComplete="new-password" hint="At least 10 characters." />
           <div><Button type="submit" variant="primary" busy={password.busy}>Change password</Button></div>
         </form>
+        <Digest />
       </div>
     </>
+  );
+}
+
+const HOURS: Array<[string, string]> = Array.from({ length: 24 }, (_, h) => [String(h), `${String(h).padStart(2, '0')}:00`]);
+
+function Digest() {
+  const [result] = useLoad(() => api<{ enabled: boolean; hour: number }>('/digest'));
+  return <Loading result={result}>{() => result.state === 'ready' && <DigestForm initial={result.data} />}</Loading>;
+}
+
+function DigestForm({ initial }: { initial: { enabled: boolean; hour: number } }) {
+  const [enabled, setEnabled] = useState(initial.enabled);
+  const [hour, setHour] = useState(String(initial.hour));
+  const [saved, setSaved] = useState(false);
+  const save = useSubmit(async () => {
+    await api('/digest', 'PUT', { enabled, hour: Number(hour) });
+    setSaved(true);
+  });
+  return (
+    <form class="card form-card" onSubmit={save.onSubmit}>
+      <h2>Daily digest</h2>
+      {save.error && <Notice tone="error">{save.error}</Notice>}
+      {saved && <Notice tone="success">Saved.</Notice>}
+      <Checkbox label="Email me my overdue tasks and today's each morning" checked={enabled}
+                onChecked={(v) => { setEnabled(v); setSaved(false); }} hint="Only on days with something due. Uses the account's email settings." />
+      <Select label="Send at" value={hour} onValue={(h) => { setHour(h); setSaved(false); }} options={HOURS} />
+      <div><Button type="submit" variant="primary" busy={save.busy}>Save</Button></div>
+    </form>
   );
 }

@@ -1,6 +1,7 @@
 /** The activity timeline with its quick-log bar: Note · Call · Meeting. */
 
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import { tasksChanged } from './tasks';
 import { api, type Activity, type ActivityType } from './api';
 import { StudioBridge } from './bridge';
 import { Link } from './router';
@@ -39,6 +40,11 @@ export function Timeline({ path, links, showPerson = false, onChange, refreshKey
   const [version, setVersion] = useState(0);
   const list = usePaged<Activity>(`${path}?types=${filter}&v=${version}-${encodeURIComponent(refreshKey)}`, 25);
   const refresh = () => { setVersion((v) => v + 1); onChange?.(); };
+  useEffect(() => {
+    const again = () => setVersion((v) => v + 1);
+    tasksChanged.addEventListener('change', again);
+    return () => tasksChanged.removeEventListener('change', again);
+  }, []);
   return (
     <section class="card timeline">
       <QuickLog links={links} onLogged={refresh} />

@@ -6,6 +6,7 @@ import { useEmbedded } from '../hooks';
 import { AppBar, HOME } from '../nav';
 import { match, navigate, usePath } from '../router';
 import { useSession } from '../session';
+import { startTaskBadge } from '../tasks';
 import { Account } from './Account';
 import { AllAccounts, NoAccount } from './Accounts';
 import { NotFound } from './NotFound';
@@ -15,11 +16,13 @@ import { PersonDetail } from './PersonDetail';
 import { EditPerson, NewPerson } from './PersonForm';
 import { SettingsPage } from './Settings';
 import { Users } from './Users';
+import { Today } from './Today';
 
 type Params = Record<string, string>;
 
 /** Exact patterns, most specific first. */
 export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
+  ['/today', () => <Today />],
   ['/people', () => <People />],
   ['/people/new', () => <NewPerson />],
   ['/people/:id/edit', (p) => <EditPerson key={p.id} id={p.id!} />],
@@ -41,6 +44,7 @@ export function Shell() {
 
 function AccountScreens() {
   const { session } = useSession();
+  useEffect(() => (session.account ? startTaskBadge() : undefined), []);
   const embedded = useEmbedded();
   const rawPath = usePath();
   useEffect(() => {

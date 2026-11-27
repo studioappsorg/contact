@@ -8,6 +8,7 @@ import { Link, navigate, useQuery } from '../router';
 import { Button, EmptyState, Field, formatDate, Loading, Notice, PageHeader, Select, TextArea, useDebounced, useLoad, usePaged, useSubmit } from '../ui';
 import { formatAddress, History, initials } from './PersonDetail';
 import { Timeline } from '../timeline';
+import { TasksPanel } from '../tasks';
 
 export function Organisations() {
   useTitle('Organisations');
@@ -138,6 +139,7 @@ function OrganisationView({ org, reload }: { org: Organisation; reload: () => vo
               <Button onClick={() => navigate(`/people/new?organisation=${org.id}`)}>New person here</Button>
             </div>
           </section>
+          <TasksPanel links={{ organisation_id: org.id }} query={`organisation_id=${org.id}`} onChange={reload} />
           <Timeline path={`/organisations/${org.id}/timeline`} links={{ organisation_id: org.id }} showPerson refreshKey={org.updated_at + org.people.length} />
           <History id={org.id} path={`/organisations/${org.id}/history`} />
           <div class="danger-zone">

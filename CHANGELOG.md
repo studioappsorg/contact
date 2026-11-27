@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0
+
+- Tasks: title, notes, due date and optional time (in the account's time zone), priority,
+  assignee, linked to a person, organisation or deal; tick off, reopen, reschedule, delete.
+- Today screen (the new home): Overdue, Today, Coming up, No date; mine or everyone's;
+  recently done. Ticking a task off logs it on the linked record's timeline.
+- "Follow up in…" buttons (tomorrow, 3 days, a week, other) and a tasks panel on every
+  person and organisation page (an organisation's includes its people's).
+- StudioHub tab badge: your overdue + due-today count, kept up to date.
+- Email sending settings (any SMTP service), with a test send.
+- Daily digest email per user (opt-in, chosen hour), only on days with something due.
+
 ## 0.3.0
 
 - Activity timeline on people and organisations (an organisation's includes its people's):

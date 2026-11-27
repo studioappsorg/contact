@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from zoneinfo import available_timezones
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import Field, field_validator
 
+from .. import mailer
 from ..db import now, transaction
-from ..deps import Db, OwnerKey, ReadKey
+from ..deps import Db, OwnerKey, OwnerReadKey, ReadKey
 from ..schemas import Strict
 
 router = APIRouter(prefix="/settings", tags=["Settings"])
@@ -73,3 +74,54 @@ def put_general(body: General, conn: Db, _: OwnerKey) -> dict[str, Any]:
 @router.get("/timezones", summary="Time zone names")
 def timezones(_: ReadKey) -> dict[str, Any]:
     return {"data": sorted(z for z in available_timezones() if "/" in z and not z.startswith("Etc/"))}
+
+
+# ---------------------------------------------------------------------------
+# Email sending (SMTP)
+
+
+class SmtpIn(Strict):
+    host: Annotated[str, Field(max_length=200)] = ""
+    port: Annotated[int, Field(ge=1, le=65535)] = 587
+    username: Annotated[str, Field(max_length=200)] = ""
+    password: Annotated[str, Field(max_length=500)] | None = None
+    """Leave out to keep the current password."""
+    security: Literal["starttls", "tls", "none"] = "starttls"
+    from_name: Annotated[str, Field(max_length=200)] = ""
+    from_email: Annotated[str, Field(max_length=200)] = ""
+
+
+class TestSend(Strict):
+    to: Annotated[str, Field(min_length=3, max_length=200)]
+
+
+@router.get("/smtp", summary="Email sending settings (no password)")
+def read_smtp(conn: Db, _: OwnerReadKey) -> dict[str, Any]:
+    return mailer.smtp_settings(conn).public()
+
+
+@router.put("/smtp", summary="Change email sending settings")
+def put_smtp(body: SmtpIn, conn: Db, _: OwnerKey) -> dict[str, Any]:
+    current = mailer.smtp_settings(conn)
+    data = body.model_dump()
+    if body.password is None:
+        data["password"] = current.password
+    updated = mailer.Smtp(**data)
+    with transaction(conn):
+        put_group(conn, "smtp", updated)
+    return updated.public()
+
+
+@router.post("/smtp/test", summary="Send a test email")
+def test_smtp(body: TestSend, request: Request, conn: Db, _: OwnerKey) -> dict[str, Any]:
+    config = mailer.smtp_settings(conn)
+    message = mailer.Message(
+        to=body.to,
+        subject="ClientStudio test email",
+        text="This is a test from ClientStudio. Your email settings work.",
+    )
+    try:
+        mailer.send(config, [mailer.build(message, config)])
+    except mailer.SendError as exc:
+        return {"ok": False, "message": str(exc)}
+    return {"ok": True, "message": f"Sent to {body.to}."}

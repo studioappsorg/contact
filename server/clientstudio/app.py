@@ -10,16 +10,21 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import RedirectResponse
 
-from . import __version__, errors, web
+from . import (
+    __version__,
+    digest,  # noqa: F401  (registers its worker job)
+    errors,
+    web,
+)
 from .accounts import LoginThrottle
-from .api import accounts, activities, auth, keys, model, organisations, people, settings, system, users
+from .api import accounts, activities, auth, keys, model, organisations, people, settings, system, tasks, users
 from .config import Settings
 from .db import migrate
 
 log = logging.getLogger("clientstudio")
 
 # Routers for features, in the order they appear in the API docs.
-FEATURES = [system, auth, accounts, users, keys, settings, people, organisations, activities, model]
+FEATURES = [system, auth, accounts, users, keys, settings, tasks, people, organisations, activities, model]
 
 
 def create_app(config: Settings | None = None) -> FastAPI:

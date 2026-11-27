@@ -6,6 +6,7 @@ import { Tags, formatFieldValue } from '../components';
 import { memberName, useFields, useMembers, useStages, useTitle } from '../hooks';
 import { ConsentCard } from './Consent';
 import { Timeline } from '../timeline';
+import { TasksPanel } from '../tasks';
 import { Link, navigate } from '../router';
 import { Button, formatDate, Loading, Notice, useLoad } from '../ui';
 
@@ -105,6 +106,7 @@ function PersonView({ person, reload }: { person: Person; reload: () => void }) 
           <ConsentCard personId={person.id} onChange={reload} />
         </aside>
         <div class="record__main">
+          <TasksPanel links={{ person_id: person.id }} query={`person_id=${person.id}`} onChange={reload} />
           <Timeline path={`/people/${person.id}/timeline`} links={{ person_id: person.id }} refreshKey={person.updated_at + (person.consent.updated_at ?? '')} onChange={reload} />
           <History id={person.id} />
           <div class="danger-zone">

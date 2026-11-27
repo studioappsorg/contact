@@ -133,7 +133,8 @@ export function Picker<T extends { id: string; name: string }>({ path, placehold
     <div class="picker" ref={box}>
       <input type="search" value={q} placeholder={placeholder} aria-label={placeholder}
              onFocus={() => setOpen(true)} onInput={(e) => { setQ(e.currentTarget.value); setOpen(true); }}
-             onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }} />
+             onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}
+             onBlur={() => setTimeout(() => { if (!box.current?.contains(document.activeElement)) setOpen(false); }, 150)} />
       {open && (
         <div class="picker__menu" role="listbox">
           {items.map((item) => (

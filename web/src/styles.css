@@ -776,3 +776,34 @@ li.is-archived { opacity: .6; }
 .entry__head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .entry__body { font-size: 14px; }
 .timeline__empty { padding: 8px 0; }
+
+/* ---- Tasks and Today ------------------------------------------------------- */
+
+.today { display: flex; flex-direction: column; gap: 16px; }
+.today .card + .card { margin-top: 0; }
+.today-add { margin-bottom: 16px; padding: 16px 20px; }
+.today__group--overdue .card__title { color: var(--ui-danger); }
+.task-list { list-style: none; margin: 0; padding: 0; }
+.task { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--ui-border); }
+.task:first-child { border-top: 0; }
+.task__tick { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--ui-success); cursor: pointer; flex: none; }
+.task__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.task__title { font-weight: 600; }
+.task--done .task__title { text-decoration: line-through; color: var(--ui-muted); font-weight: 500; }
+.task__flag { color: var(--ui-danger); font-weight: 800; margin-right: 6px; }
+.task__due { font-weight: 600; color: var(--ui-muted); }
+.task__due--overdue { color: var(--ui-danger); }
+.task__due--today { color: var(--ui-accent-text); }
+.task__actions { display: flex; gap: 10px; align-items: center; opacity: 0; transition: opacity .15s; }
+.task:hover .task__actions, .task:focus-within .task__actions { opacity: 1; }
+@media (hover: none) { .task__actions { opacity: 1; } }
+.add-task { display: flex; flex-direction: column; gap: 8px; }
+.add-task__title { width: 100%; padding: 10px 12px; border: 1px solid var(--ui-input-border); border-radius: 8px; background: var(--ui-surface); font-weight: 600; }
+.add-task__row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.add-task__row input, .add-task__row select { padding: 7px 9px; border: 1px solid var(--ui-input-border); border-radius: 8px; background: var(--ui-surface); }
+.add-task__row .picker { min-width: 200px; }
+.add-task__row .btn { margin-left: auto; }
+.tasks-panel .add-task { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ui-border); }
+.follow-up { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.follow-up .btn { padding: 5px 10px; font-size: 13px; }
+.follow-up + .notice { margin-bottom: 8px; }

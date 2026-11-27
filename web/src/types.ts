@@ -256,3 +256,36 @@ export interface Activity {
   created_at: string;
   updated_at: string;
 }
+
+export type TaskState = 'overdue' | 'today' | 'upcoming' | 'undated' | 'done';
+
+export interface Task {
+  id: string;
+  title: string;
+  notes: string;
+  due_date: string | null;
+  due_time: string | null;
+  due_at: string | null;
+  priority: 'low' | 'normal' | 'high';
+  status: 'open' | 'done';
+  state: TaskState;
+  assignee_user_id: string | null;
+  person: { id: string; name: string } | null;
+  organisation: { id: string; name: string } | null;
+  deal: { id: string; title: string } | null;
+  source: string;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SmtpSettings {
+  host: string;
+  port: number;
+  username: string;
+  security: 'starttls' | 'tls' | 'none';
+  from_name: string;
+  from_email: string;
+  password_set: boolean;
+  configured: boolean;
+}

@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 import { api, type ApiKey, type GeneralSettings } from '../api';
 import { useTitle } from '../hooks';
 import { FieldsCard, StagesCard, TagsCard } from './SettingsModel';
+import { EmailCard } from './SettingsEmail';
 import { useSession } from '../session';
 import { Button, Checkbox, CopyText, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
@@ -19,6 +20,7 @@ export function SettingsPage() {
       <div class="settings">
         <AccountName />
         <General />
+        <EmailCard />
         <StagesCard />
         <FieldsCard />
         <TagsCard />

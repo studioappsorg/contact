@@ -21,13 +21,14 @@ export interface NavItem {
 
 /** Sections, in order. Features add theirs (see sections.ts). */
 export const NAV: NavItem[] = [
+  { href: '/today', label: 'Today' },
   { href: '/people', label: 'People' },
   { href: '/organisations', label: 'Organisations' },
   { href: '/settings', label: 'Settings', owners: true },
   { href: '/users', label: 'Users' },
 ];
 
-export const HOME = '/people';
+export const HOME = '/today';
 
 export function Brand({ link = false }: { link?: boolean }) {
   const mark = (
