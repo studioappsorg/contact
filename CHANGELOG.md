@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- Activity timeline on people and organisations (an organisation's includes its people's):
+  notes, calls (direction, minutes) and meetings, logged from a quick-log bar, back-datable,
+  editable; filter chips by type; newest first with paging.
+- System entries for changes that matter: added, stage changed, owner changed, joined an
+  organisation, contact permissions changed.
+- "Last contact" kept per person and organisation (for follow-up filters in 0.6).
+- The person's notes become "Background"; day-to-day notes go on the timeline.
+- Change history (audit trail) on every record, from 0.1, now covering activities too.
+
 ## 0.2.0
 
 - Organisations: details, address, tags, custom fields, owner; people linked with a role.

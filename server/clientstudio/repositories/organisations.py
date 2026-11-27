@@ -152,6 +152,9 @@ def create(conn: sqlite3.Connection, who: Principal | None, body: OrganisationCr
     model.set_tags(conn, "organisation", org_id, body.tags)
     model.set_field_values(conn, "organisation", org_id, body.fields)
     audit.record(conn, who, "organisation", org_id, "created", {"name": [None, body.name]})
+    from . import activities
+
+    activities.system(conn, who, f"Added to ClientStudio ({body.source})", organisation_id=org_id)
     return org_id
 
 
@@ -200,6 +203,12 @@ def link(conn: sqlite3.Connection, who: Principal | None, org_id: str, person_id
         (person_id, org_id, role, now()),
     )
     audit.record(conn, who, "organisation", org_id, "linked", {"person": [None, person_id], "role": [None, role]})
+    from . import activities
+
+    name = _row(conn, org_id)["name"]
+    activities.system(
+        conn, who, f"Joined {name}" + (f" as {role}" if role else ""), person_id=person_id, organisation_id=org_id
+    )
 
 
 def unlink(conn: sqlite3.Connection, who: Principal | None, org_id: str, person_id: str) -> None:

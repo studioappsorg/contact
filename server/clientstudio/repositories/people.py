@@ -19,7 +19,7 @@ from ..errors import ProblemError, not_found
 from ..ids import new_id
 from ..paging import Page, after_clause
 from ..schemas import Label, Long, Short, Strict, normalise_email, phone_digits
-from . import model
+from . import activities, model
 from .model import ConsentIn, OrgLink
 
 SOURCES = ("manual", "import", "form", "booking", "api", "email", "ledger", "mail")
@@ -240,6 +240,7 @@ def view(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
         "fields": model.field_values(conn, "person", person_id),
         "organisations": _organisations(conn, person_id),
         "consent": model.consent_of(conn, person_id),
+        "last_activity_at": row["last_activity_at"],
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -288,6 +289,7 @@ def create(conn: sqlite3.Connection, who: Principal | None, body: PersonCreate) 
     write_addresses(conn, "person", person_id, body.addresses)
     _resort(conn, person_id)
     audit.record(conn, who, "person", person_id, "created", {"name": [None, view(conn, person_id)["name"]]})
+    activities.system(conn, who, f"Added to ClientStudio ({body.source})", person_id=person_id)
     if body.consent:
         model.set_consent(conn, who, person_id, body.consent)
     return person_id
@@ -327,6 +329,23 @@ def update(conn: sqlite3.Connection, who: Principal | None, person_id: str, body
     if changes:
         conn.execute("UPDATE people SET updated_at = ? WHERE id = ?", (now(), person_id))
         audit.record(conn, who, "person", person_id, "updated", changes)
+        if "stage" in changes:
+            new_stage = after["stage"]["name"] if after["stage"] else "none"
+            activities.system(
+                conn,
+                who,
+                f"Stage changed to {new_stage}",
+                person_id=person_id,
+                payload={"from": (before["stage"] or {}).get("name"), "to": new_stage},
+            )
+        if "owner_user_id" in changes:
+            activities.system(
+                conn,
+                who,
+                "Owner changed",
+                person_id=person_id,
+                payload={"from": before["owner_user_id"], "to": after["owner_user_id"]},
+            )
 
 
 def delete(conn: sqlite3.Connection, who: Principal | None, person_id: str) -> None:
@@ -425,6 +444,7 @@ def summary(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
         "tags": model.tag_names(conn, "person", person_id),
         "organisation": next(iter(_organisations(conn, person_id)), None),
         "do_not_contact": bool(row["do_not_contact"]),
+        "last_activity_at": row["last_activity_at"],
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }

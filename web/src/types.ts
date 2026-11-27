@@ -141,6 +141,7 @@ export interface PersonSummary {
   tags: string[];
   organisation: OrgRef | null;
   do_not_contact: boolean;
+  last_activity_at: string | null;
   id: string;
   name: string;
   first_name: string;
@@ -174,6 +175,7 @@ export interface Person {
   fields: Record<string, FieldValue>;
   organisations: OrgRef[];
   consent: Consent;
+  last_activity_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -230,4 +232,27 @@ export interface GeneralSettings {
   timezone: string;
   currency: string;
   week_starts: number;
+}
+
+export type ActivityType = 'note' | 'call' | 'meeting' | 'email' | 'task' | 'system' | 'external';
+
+export interface Activity {
+  id: string;
+  type: ActivityType;
+  subject: string;
+  body: string;
+  occurred_at: string;
+  duration_minutes: number | null;
+  direction: 'in' | 'out' | null;
+  person: { id: string; name: string } | null;
+  organisation: { id: string; name: string } | null;
+  deal: { id: string; title: string } | null;
+  user_id: string | null;
+  user_name: string;
+  source_app: string;
+  source_url: string;
+  payload: Record<string, unknown>;
+  editable: boolean;
+  created_at: string;
+  updated_at: string;
 }

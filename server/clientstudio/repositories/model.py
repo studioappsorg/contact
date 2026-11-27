@@ -394,6 +394,22 @@ def set_consent(
         changed[key] = [before[key], value]
     if changed:
         audit.record(conn, who, "person", person_id, "consent", changed | {"source": [None, body.source]})
+        from . import activities
+
+        words = {"do_not_contact": "Do not contact", "do_not_email": "Do not email", "marketing_consent": "Marketing"}
+        summary = ", ".join(
+            f"{words[k]} {'on' if v[1] is True else 'off' if v[1] is False else v[1]}" for k, v in changed.items()
+        )
+        activities.add(
+            conn,
+            who,
+            "system",
+            subject=f"Contact permissions: {summary}",
+            body=body.source,
+            person_id=person_id,
+            source_app=origin,
+            user_name=name,
+        )
     return bool(changed)
 
 

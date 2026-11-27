@@ -155,7 +155,8 @@ function PersonForm({ person, initialOrgs = [] }: { person: Person | null; initi
                    hint="Blank uses the account's time zone." />
           </div>
           <FieldInputs fields={fields} values={fieldValues} onValues={mark(setFieldValues)} />
-          <TextArea label="Notes" value={notes} onValue={mark(setNotes)} rows={5} />
+          <TextArea label="Background" value={notes} onValue={mark(setNotes)} rows={4}
+                    hint="Lasting things worth knowing. Log calls, meetings and day-to-day notes on their timeline." />
         </div>
 
         <div class="actions">

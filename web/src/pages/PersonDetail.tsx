@@ -5,6 +5,7 @@ import { api, type HistoryEntry, type Person } from '../api';
 import { Tags, formatFieldValue } from '../components';
 import { memberName, useFields, useMembers, useStages, useTitle } from '../hooks';
 import { ConsentCard } from './Consent';
+import { Timeline } from '../timeline';
 import { Link, navigate } from '../router';
 import { Button, formatDate, Loading, Notice, useLoad } from '../ui';
 
@@ -91,16 +92,20 @@ function PersonView({ person, reload }: { person: Person; reload: () => void }) 
               ))}
               <div><dt>Owner</dt><dd>{memberName(members, person.owner_user_id) || '—'}</dd></div>
               {person.timezone && <div><dt>Time zone</dt><dd>{person.timezone}</dd></div>}
+              <div><dt>Last contact</dt><dd>{person.last_activity_at ? formatDate(person.last_activity_at) : 'Never'}</dd></div>
               <div><dt>Added</dt><dd>{formatDate(person.created_at)} <span class="muted small">({person.source})</span></dd></div>
             </dl>
           </section>
+          {person.notes && (
+            <section class="card">
+              <h2 class="card__title">Background</h2>
+              <p class="pre">{person.notes}</p>
+            </section>
+          )}
           <ConsentCard personId={person.id} onChange={reload} />
         </aside>
         <div class="record__main">
-          <section class="card">
-            <h2 class="card__title">Notes</h2>
-            {person.notes ? <p class="pre">{person.notes}</p> : <p class="muted">No notes yet. Edit the person to add some.</p>}
-          </section>
+          <Timeline path={`/people/${person.id}/timeline`} links={{ person_id: person.id }} refreshKey={person.updated_at + (person.consent.updated_at ?? '')} onChange={reload} />
           <History id={person.id} />
           <div class="danger-zone">
             <div><strong>Delete this person</strong><p class="muted small">Removes them from lists and searches.</p></div>
