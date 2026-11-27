@@ -26,6 +26,7 @@ export const NAV: NavItem[] = [
   { href: '/people', label: 'People' },
   { href: '/organisations', label: 'Organisations' },
   { href: '/deals', label: 'Deals' },
+  { href: '/sequences', label: 'Sequences' },
   { href: '/settings', label: 'Settings', owners: true },
   { href: '/users', label: 'Users' },
 ];

@@ -9,6 +9,7 @@ import { Timeline } from '../timeline';
 import { TasksPanel } from '../tasks';
 import { DealsPanel } from './Deals';
 import { Compose, type ComposeStart } from '../compose';
+import { SequencesPanel } from '../sequences';
 import { Link, navigate } from '../router';
 import { Button, formatDate, Loading, Notice, useLoad } from '../ui';
 
@@ -107,6 +108,7 @@ function PersonView({ person, reload }: { person: Person; reload: () => void }) 
               <p class="pre">{person.notes}</p>
             </section>
           )}
+          <SequencesPanel personId={person.id} canEmail={person.consent.can_email} onChange={reload} />
           <DealsPanel path={`/people/${person.id}/deals`} newHref={`/deals/new?person=${person.id}${person.organisations[0] ? `&organisation=${person.organisations[0].id}` : ''}`} />
           <ConsentCard personId={person.id} onChange={reload} />
         </aside>

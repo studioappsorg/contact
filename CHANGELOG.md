@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.8.0
+
+- Personal sequences: steps (email or task) a number of days after the step before or after
+  they start, at a time of day in the person's time zone, weekdays only if you like.
+- Email steps are "Review first" by default: on the day, a draft (merge fields filled in)
+  waits in Today → "Emails to check and send" to be made right for the person, then sent
+  from your address, or skipped. "Auto-send" steps go as written, within the sequence's
+  business hours. A review step sent late moves the later steps on.
+- Add people from their page or everyone in the current People list; edit an upcoming email
+  just for them, pause, carry on or stop; their page shows where they're up to.
+- Stops: when they reply (read from your mailbox over IMAP), when their deal is won or lost,
+  when they ask not to be contacted or emailed, when an email bounces, or by hand.
+- Replies from people in ClientStudio show on their timeline (quoted text trimmed); the
+  mailbox is only read, never changed.
+- Sequence page: settings, step builder, results (in it now, finished, replied, stopped).
+- The StudioHub badge includes drafts waiting to be sent.
+- Fixed a style clash that left a shadow under person pickers.
+
 ## 0.7.0
 
 - One-to-one email from a person's page, from your own address: through your own mail

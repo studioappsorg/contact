@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { api, apiUrl, type FilterDefinition, type PersonSummary, type SavedFilter } from '../api';
+import { all, api, apiUrl, type Sequence, type FilterDefinition, type PersonSummary, type SavedFilter } from '../api';
 import { FilterBuilder, saveFilter } from '../filters';
 import { StageBadge, Tags } from '../components';
 import { memberName, useMembers, useStages, useTitle } from '../hooks';
@@ -63,6 +63,7 @@ export function People() {
                       <Button onClick={() => navigate('/people/import')}>Import</Button>
                       <a class="btn btn--plain" href={apiUrl(`/export/people.csv?${params}`)} download>Export</a>
                       <Button onClick={() => navigate('/people/duplicates')}>Duplicates</Button>
+                      <BulkSequence params={params} />
                       <Button variant="primary" onClick={() => navigate('/people/new')}>Add person</Button>
                     </>
                   )} />
@@ -149,5 +150,39 @@ export function People() {
       )}
       {list.hasMore && <div class="more"><Button busy={list.loadingMore} onClick={list.more}>Show more</Button></div>}
     </>
+  );
+}
+
+/** Put everyone in the current list into a sequence. */
+function BulkSequence({ params }: { params: URLSearchParams }) {
+  const [open, setOpen] = useState(false);
+  const [seqs, setSeqs] = useState<Sequence[]>([]);
+  const [message, setMessage] = useState<string | null>(null);
+  const start = async () => {
+    setOpen(!open);
+    setMessage(null);
+    if (!seqs.length) setSeqs((await api<{ data: Sequence[] }>('/sequences')).data.filter((s) => s.status === 'active'));
+  };
+  const add = async (seq: Sequence) => {
+    const everyone = await all<PersonSummary>(`/people?${params}`);
+    if (!confirm(`Add ${everyone.length} ${everyone.length === 1 ? 'person' : 'people'} to “${seq.name}”?`)) return;
+    try {
+      const r = await api<{ enrolled: unknown[]; skipped: unknown[] }>('/enrolments', 'POST', { sequence_id: seq.id, person_ids: everyone.map((p) => p.id) });
+      setMessage(`${r.enrolled.length} added${r.skipped.length ? `, ${r.skipped.length} left out (already in it, or can't be emailed)` : ''}.`);
+    } catch (e) {
+      setMessage(e instanceof Error ? (e as { summary?: string }).summary ?? e.message : String(e));
+    }
+  };
+  return (
+    <span class="bulk">
+      <Button onClick={() => void start()}>Add to sequence…</Button>
+      {open && (
+        <div class="picker__menu bulk__menu">
+          {message ? <p class="small picker__empty">{message}</p> : seqs.length === 0 ? <p class="muted small picker__empty">No active sequences.</p> : seqs.map((s) => (
+            <button key={s.id} type="button" class="picker__item" onClick={() => void add(s)}>{s.name}</button>
+          ))}
+        </div>
+      )}
+    </span>
   );
 }

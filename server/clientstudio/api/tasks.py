@@ -54,7 +54,10 @@ def list_tasks(
 def summary(conn: Db, who: ReadKey, assignee: str | None = "me") -> dict[str, Any]:
     if who.kind != "user" and assignee == "me":
         assignee = "all"
-    return tasks.counts(conn, _assignee(assignee, who))
+    from ..repositories.sequences import due_count
+
+    user = _assignee(assignee, who)
+    return tasks.counts(conn, user) | {"drafts": due_count(conn, user if user != "none" else None)}
 
 
 @router.post("/tasks", status_code=201, summary="Add a task")

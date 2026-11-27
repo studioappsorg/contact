@@ -16,8 +16,8 @@ export const announceTasks = () => tasksChanged.dispatchEvent(new Event('change'
 /** Keeps the StudioHub tab badge showing overdue + due-today tasks for you. */
 export function startTaskBadge(): () => void {
   const update = () => {
-    void api<{ overdue: number; today: number }>('/tasks/summary')
-      .then((c) => StudioBridge.setBadge(c.overdue + c.today))
+    void api<{ overdue: number; today: number; drafts: number }>('/tasks/summary')
+      .then((c) => StudioBridge.setBadge(c.overdue + c.today + c.drafts))
       .catch(() => undefined);
   };
   update();

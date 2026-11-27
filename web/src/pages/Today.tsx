@@ -5,6 +5,7 @@ import { api, type Task } from '../api';
 import { useTitle } from '../hooks';
 import { useSession } from '../session';
 import { AddTask, TaskRow, tasksChanged } from '../tasks';
+import { DueQueue } from '../sequences';
 import { Loading, PageHeader, useLoad } from '../ui';
 
 const GROUPS: Array<[Task['state'], string]> = [
@@ -37,6 +38,7 @@ export function Today() {
                       <button type="button" class={who === 'all' ? 'is-active' : ''} onClick={() => setWho('all')}>Everyone's</button>
                     </div>
                   )} />
+      <DueQueue mine={who === 'me'} />
       <section class="card today-add"><AddTask onAdded={reload} pickPerson /></section>
       <Loading result={result}>{() => {
         if (result.state !== 'ready') return null;

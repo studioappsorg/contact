@@ -10,10 +10,12 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import RedirectResponse
 
-from . import (
+from . import (  # noqa: F401  (importing them registers their worker jobs)
     __version__,
-    digest,  # noqa: F401  (registers its worker job)
+    digest,
     errors,
+    imapsync,
+    sequencer,
     web,
 )
 from .accounts import LoginThrottle
@@ -28,6 +30,7 @@ from .api import (
     model,
     organisations,
     people,
+    sequences,
     settings,
     system,
     tasks,
@@ -48,6 +51,7 @@ FEATURES = [
     settings,
     email,
     tasks,
+    sequences,
     data,
     people,
     organisations,

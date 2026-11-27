@@ -10,6 +10,7 @@ import { startTaskBadge } from '../tasks';
 import { Account } from './Account';
 import { AllAccounts, NoAccount } from './Accounts';
 import { NotFound } from './NotFound';
+import { SequenceDetail, Sequences } from './Sequences';
 import { ImportPeople } from './Import';
 import { Duplicates } from './Duplicates';
 import { DealDetail, Deals, EditDeal, NewDeal } from './Deals';
@@ -40,6 +41,8 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/deals/new', () => <NewDeal />],
   ['/deals/:id/edit', (p) => <EditDeal key={p.id} id={p.id!} />],
   ['/deals/:id', (p) => <DealDetail key={p.id} id={p.id!} />],
+  ['/sequences', () => <Sequences />],
+  ['/sequences/:id', (p) => <SequenceDetail key={p.id} id={p.id!} />],
   ['/settings', () => <SettingsPage />],
   ['/users', () => <Users />],
   ['/account', () => <Account />],

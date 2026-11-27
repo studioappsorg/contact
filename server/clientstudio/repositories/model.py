@@ -410,6 +410,10 @@ def set_consent(
             source_app=origin,
             user_name=name,
         )
+        if body.do_not_contact or body.do_not_email:
+            from .sequences import stop_for_person
+
+            stop_for_person(conn, person_id, "do_not_contact")
     return bool(changed)
 
 

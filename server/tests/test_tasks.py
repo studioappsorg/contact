@@ -54,7 +54,7 @@ def test_views(client: TestClient, auth: dict[str, str]) -> None:
         "Soon": "upcoming",
         "Someday": "undated",
     }
-    assert client.get("/api/v1/tasks/summary", headers=auth).json() == {"overdue": 2, "today": 1}
+    assert client.get("/api/v1/tasks/summary", headers=auth).json() == {"overdue": 2, "today": 1, "drafts": 0}
 
 
 def test_validation(client: TestClient, auth: dict[str, str]) -> None:

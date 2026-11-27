@@ -417,3 +417,77 @@ export interface EmailMessage {
   error: string;
   at: string;
 }
+
+export type StepType = 'email' | 'task' | 'series_add' | 'series_wait';
+
+export interface SequenceStep {
+  id: string;
+  position: number;
+  type: StepType;
+  delay_days: number;
+  delay_basis: 'previous' | 'enrolment';
+  send_time: string;
+  skip_weekends: boolean;
+  send_mode: 'review' | 'auto';
+  subject: string;
+  body: string;
+  task_title: string;
+  series_id: string;
+}
+
+export interface Sequence {
+  id: string;
+  name: string;
+  description: string;
+  status: 'active' | 'paused' | 'archived';
+  owner_user_id: string | null;
+  stop_on_reply: boolean;
+  stop_on_deal_closed: boolean;
+  hours_start: number;
+  hours_end: number;
+  steps: SequenceStep[];
+  stats: { enrolled: number; active: number; completed: number; stopped: number; stopped_by: Record<string, number>; reply_rate: number };
+}
+
+export interface EnrolmentStep {
+  id: string;
+  position: number;
+  type: StepType;
+  send_mode: 'review' | 'auto';
+  scheduled_at: string;
+  status: 'scheduled' | 'due' | 'sent' | 'done' | 'skipped' | 'failed' | 'cancelled' | 'waiting';
+  subject: string;
+  body: string;
+  task_title: string;
+  edited: boolean;
+  error: string;
+  completed_at: string | null;
+}
+
+export interface Enrolment {
+  id: string;
+  sequence: { id: string; name: string };
+  person: { id: string; name: string; email: string | null };
+  deal_id: string | null;
+  sender_user_id: string;
+  status: 'active' | 'paused' | 'completed' | 'stopped';
+  stop_reason: string;
+  started_at: string;
+  finished_at: string | null;
+  steps: EnrolmentStep[];
+}
+
+export interface QueueItem {
+  id: string;
+  enrolment_id: string;
+  status: 'due' | 'failed';
+  error: string;
+  scheduled_at: string;
+  subject: string;
+  body: string;
+  step_number: number;
+  steps: number;
+  sequence: { id: string; name: string };
+  person: { id: string; name: string; email: string | null; organisation: string | null };
+  deal_id: string | null;
+}

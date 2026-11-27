@@ -371,6 +371,10 @@ def _set_stage(
         return
     old = _stage(conn, row["stage_id"])["name"]
     audit.record(conn, who, "deal", deal_id, "moved", {"stage": [old, target["name"]]})
+    if status in ("won", "lost"):
+        from .sequences import stop_for_deal
+
+        stop_for_deal(conn, deal_id, row["person_id"])
     if status == "won":
         subject = f"Deal won: {row['title']}"
     elif status == "lost":
