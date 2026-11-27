@@ -1,0 +1,44 @@
+"""Serves the built web app (`web/dist`) from the same server as the API.
+
+Any path that isn't an API address and isn't a file in the build gets `index.html`, so the
+app's own routes (/people/…) work on reload and from bookmarks. The page is told where the
+app lives (its base path, "/" or "/clients/"), so it works standalone and beside StudioHub.
+"""
+
+from __future__ import annotations
+
+import html
+
+from fastapi import APIRouter, Request
+from fastapi.responses import FileResponse, HTMLResponse, Response
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from .config import Settings
+
+router = APIRouter(include_in_schema=False)
+_RESERVED = ("api/", "a/")
+
+_NOT_BUILT = """<!doctype html><meta charset="utf-8"><title>ClientStudio</title>
+<p style="font:16px system-ui;margin:3em">The ClientStudio API is running, but the web app hasn't been built.
+Run <code>npm run build</code> in <code>web/</code>, or use the Docker image.</p>"""
+
+
+def _index(settings: Settings) -> Response:
+    index = settings.web_dir / "index.html"
+    if not index.is_file():
+        return HTMLResponse(_NOT_BUILT)
+    base = html.escape(settings.base_path, quote=True)
+    page = index.read_text(encoding="utf-8").replace("%BASE%", base)
+    return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/{path:path}")
+def web_app(path: str, request: Request) -> Response:
+    if path.startswith(_RESERVED):
+        raise StarletteHTTPException(404)  # answered as problem JSON like any other API 404
+    settings: Settings = request.app.state.settings
+    root = settings.web_dir
+    candidate = (root / path).resolve()
+    if path and path != "index.html" and candidate.is_file() and candidate.is_relative_to(root.resolve()):
+        return FileResponse(candidate, headers={"Cache-Control": "no-cache"})
+    return _index(settings)

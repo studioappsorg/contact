@@ -1,0 +1,60 @@
+{
+  // Run ClientStudio: press F5 (or the play button in Run and Debug). The web app builds and
+  // watches for changes, the server starts with its worker, and your browser opens when it's ready.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "ClientStudio",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "clientstudio.cli",
+      "args": ["serve", "--port", "8090"],
+      "cwd": "${workspaceFolder}/server",
+      "env": {
+        "CLIENTSTUDIO_DATA_DIR": "${workspaceFolder}/data",
+        "CLIENTSTUDIO_BASE_URL": "http://localhost:8090",
+        "CLIENTSTUDIO_WEB_DIR": "${workspaceFolder}/web/dist"
+      },
+      "preLaunchTask": "web: watch",
+      "justMyCode": true,
+      "console": "integratedTerminal",
+      "serverReadyAction": {
+        "pattern": "Uvicorn running on",
+        "uriFormat": "http://localhost:8090",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "ClientStudio under /clients/ (as beside StudioHub)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "clientstudio.cli",
+      "args": ["serve", "--port", "8090"],
+      "cwd": "${workspaceFolder}/server",
+      "env": {
+        "CLIENTSTUDIO_DATA_DIR": "${workspaceFolder}/data",
+        "CLIENTSTUDIO_BASE_URL": "http://localhost:8090",
+        "CLIENTSTUDIO_BASE_PATH": "/clients/",
+        "CLIENTSTUDIO_WEB_DIR": "${workspaceFolder}/web/dist"
+      },
+      "preLaunchTask": "web: watch",
+      "justMyCode": true,
+      "console": "integratedTerminal",
+      "serverReadyAction": {
+        "pattern": "Uvicorn running on",
+        "uriFormat": "http://localhost:8090/clients/",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Tests: this file",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q", "${file}"],
+      "cwd": "${workspaceFolder}/server",
+      "justMyCode": false,
+      "console": "integratedTerminal"
+    }
+  ]
+}

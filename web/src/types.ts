@@ -1,0 +1,130 @@
+/** Shapes returned by the ClientStudio API (the parts the web app uses). */
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  created_at: string;
+  last_login_at: string | null;
+  is_admin: boolean;
+}
+
+export type Role = 'owner' | 'user';
+
+export interface AccountSummary {
+  id: string;
+  name: string;
+  status: 'active' | 'suspended';
+  role: Role;
+}
+
+export interface Session {
+  user: User;
+  csrf_token: string;
+  accounts: AccountSummary[];
+  account: AccountSummary | null;
+}
+
+export interface AuthStatus {
+  setup_required: boolean;
+  user: Session | null;
+}
+
+export interface Member {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  created_at: string;
+  last_login_at: string | null;
+}
+
+export interface AdminAccount {
+  id: string;
+  name: string;
+  status: 'active' | 'suspended';
+  created_at: string;
+  owners: string[];
+  logins: number;
+  contacts: number;
+  bytes: number;
+}
+
+export interface ApiKey {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export interface EmailEntry {
+  email: string;
+  label: string;
+  is_primary: boolean;
+}
+
+export interface PhoneEntry {
+  phone: string;
+  label: string;
+  is_primary: boolean;
+}
+
+export interface Address {
+  label: string;
+  line1: string;
+  line2: string;
+  city: string;
+  region: string;
+  postcode: string;
+  country: string;
+}
+
+export interface PersonSummary {
+  id: string;
+  name: string;
+  first_name: string;
+  last_name: string;
+  job_title: string;
+  primary_email: string | null;
+  primary_phone: string | null;
+  owner_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  first_name: string;
+  last_name: string;
+  display_name: string;
+  job_title: string;
+  timezone: string;
+  notes: string;
+  owner_user_id: string | null;
+  source: string;
+  emails: EmailEntry[];
+  phones: PhoneEntry[];
+  addresses: Address[];
+  primary_email: string | null;
+  primary_phone: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HistoryEntry {
+  id: string;
+  action: string;
+  changes: Record<string, [unknown, unknown]>;
+  user_id: string | null;
+  user_name: string;
+  at: string;
+}
+
+export interface GeneralSettings {
+  timezone: string;
+  currency: string;
+  week_starts: number;
+}
