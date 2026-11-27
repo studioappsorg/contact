@@ -23,6 +23,7 @@ from .api import (
     auth,
     data,
     deals,
+    email,
     keys,
     model,
     organisations,
@@ -38,7 +39,22 @@ from .db import migrate
 log = logging.getLogger("clientstudio")
 
 # Routers for features, in the order they appear in the API docs.
-FEATURES = [system, auth, accounts, users, keys, settings, tasks, data, people, organisations, deals, activities, model]
+FEATURES = [
+    system,
+    auth,
+    accounts,
+    users,
+    keys,
+    settings,
+    email,
+    tasks,
+    data,
+    people,
+    organisations,
+    deals,
+    activities,
+    model,
+]
 
 
 def create_app(config: Settings | None = None) -> FastAPI:

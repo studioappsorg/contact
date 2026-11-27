@@ -1,12 +1,9 @@
 from __future__ import annotations
 
-import smtplib
 from collections.abc import Callable
 from datetime import date, timedelta
-from typing import Any, ClassVar
-from unittest import mock
+from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 
 from clientstudio import digest
@@ -121,36 +118,6 @@ def test_mine(client: TestClient) -> None:
     client.post("/api/v1/tasks", json={"title": "Sam's", "assignee_user_id": sam["id"]}, headers=csrf)
     assert [t["title"] for t in client.get("/api/v1/tasks?assignee=me").json()["data"]] == ["Mine"]
     assert len(client.get("/api/v1/tasks?assignee=all").json()["data"]) == 2
-
-
-class FakeSMTP:
-    sent: ClassVar[list[Any]] = []
-
-    def __init__(self, host: str, port: int, timeout: int = 0) -> None:
-        self.host = host
-
-    def __enter__(self) -> FakeSMTP:
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        return None
-
-    def starttls(self, **_: Any) -> None:
-        return None
-
-    def login(self, user: str, password: str) -> None:
-        if password != "secret":
-            raise smtplib.SMTPAuthenticationError(535, b"bad")
-
-    def send_message(self, message: Any) -> None:
-        FakeSMTP.sent.append(message)
-
-
-@pytest.fixture
-def fake_smtp() -> Any:
-    FakeSMTP.sent = []
-    with mock.patch("smtplib.SMTP", FakeSMTP):
-        yield FakeSMTP
 
 
 def test_smtp_settings_and_test_send(client: TestClient, fake_smtp: Any) -> None:

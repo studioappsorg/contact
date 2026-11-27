@@ -877,3 +877,24 @@ li.is-archived { opacity: .6; }
 .merge-card.is-keep { border-color: var(--ui-success); box-shadow: 0 0 0 2px var(--ui-success-soft); }
 .merge-card.is-out { opacity: .5; }
 @media (max-width: 760px) { .global-search { order: 5; max-width: none; flex-basis: 100%; } }
+
+/* ---- Email ------------------------------------------------------------------ */
+
+.compose { display: flex; flex-direction: column; gap: 10px; border-color: var(--ui-accent); }
+.compose__head { display: flex; justify-content: space-between; align-items: center; }
+.compose__head .card__title { margin: 0; }
+.compose__row { display: flex; gap: 12px; flex-wrap: wrap; }
+.compose__row label { display: flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 700; color: var(--ui-label); }
+.compose__row select, .compose__row input, .compose__tools select {
+  padding: 7px 9px; border: 1px solid var(--ui-input-border); border-radius: 8px; background: var(--ui-surface); font-weight: 400;
+}
+.compose__subject, .compose__body {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--ui-input-border); border-radius: 8px; background: var(--ui-surface);
+}
+.compose__subject { font-weight: 600; }
+.compose__body { resize: vertical; line-height: 1.55; }
+.compose__tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.compose__sig { margin-left: auto; }
+.account-email { margin-top: 20px; }
+.entry--email .entry__icon { background: #e4ecf8; color: #2f5aa8; }
+:root[data-theme="dark"] .entry--email .entry__icon { background: #263f66; color: #bcd4f6; }

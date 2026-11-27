@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import smtplib
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
+from unittest import mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -82,3 +84,33 @@ def login(client: TestClient, email: str = "owner@example.com", password: str = 
     assert response.status_code == 200, response.text
     token: str = response.json()["csrf_token"]
     return token
+
+
+class FakeSMTP:
+    sent: ClassVar[list[Any]] = []
+
+    def __init__(self, host: str, port: int, timeout: int = 0) -> None:
+        self.host = host
+
+    def __enter__(self) -> FakeSMTP:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def starttls(self, **_: Any) -> None:
+        return None
+
+    def login(self, user: str, password: str) -> None:
+        if password != "secret":
+            raise smtplib.SMTPAuthenticationError(535, b"bad")
+
+    def send_message(self, message: Any) -> None:
+        FakeSMTP.sent.append(message)
+
+
+@pytest.fixture
+def fake_smtp() -> Any:
+    FakeSMTP.sent = []
+    with mock.patch("smtplib.SMTP", FakeSMTP):
+        yield FakeSMTP

@@ -370,3 +370,50 @@ export interface SearchResults {
   deals: Array<{ id: string; title: string; status: string }>;
   notes: Array<{ id: string; type: string; subject: string; snippet: string; occurred_at: string; person_id: string | null; organisation_id: string | null; deal_id: string | null; person_name: string | null }>;
 }
+
+export interface MailAccount {
+  configured: boolean;
+  use_shared: boolean;
+  host?: string;
+  port: number;
+  username?: string;
+  security: 'starttls' | 'tls' | 'none';
+  from_name?: string;
+  from_email?: string;
+  signature?: string;
+  bcc_self?: boolean;
+  imap_host?: string;
+  imap_port: number;
+  imap_username?: string;
+  imap_folder: string;
+  imap_checked_at?: string | null;
+  imap_error?: string;
+  reads_replies?: boolean;
+  password_set: boolean;
+  imap_password_set: boolean;
+  presets: Record<string, { host: string; port: number; security: string; imap_host?: string }>;
+}
+
+export interface Snippet {
+  id: string;
+  name: string;
+  subject: string;
+  body: string;
+  shared: boolean;
+  owner_user_id: string | null;
+}
+
+export interface EmailMessage {
+  id: string;
+  direction: 'in' | 'out';
+  from: string;
+  to: string[];
+  cc: string[];
+  subject: string;
+  body: string;
+  message_id: string;
+  thread_id: string;
+  status: 'sent' | 'failed' | 'received';
+  error: string;
+  at: string;
+}

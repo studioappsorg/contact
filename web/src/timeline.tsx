@@ -31,8 +31,10 @@ function localNow(): string {
   return d.toISOString().slice(0, 16);
 }
 
-export function Timeline({ path, links, showPerson = false, onChange, refreshKey = '' }: {
+export function Timeline({ path, links, showPerson = false, onChange, refreshKey = '', onReply }: {
   path: string; links: TimelineLinks; showPerson?: boolean; onChange?: () => void;
+  /** Reply to an email entry (person pages). */
+  onReply?: (activity: Activity) => void;
   /** Changes when the record changes elsewhere on the page, so new system entries show. */
   refreshKey?: string;
 }) {
@@ -58,7 +60,7 @@ export function Timeline({ path, links, showPerson = false, onChange, refreshKey
       {list.state === 'loading' && <p class="muted">Loading…</p>}
       {list.state === 'ready' && list.items.length === 0 && <p class="muted timeline__empty">Nothing here yet.</p>}
       <ol class="timeline__list">
-        {list.items.map((a) => <Entry key={a.id} activity={a} showPerson={showPerson} onChanged={refresh} />)}
+        {list.items.map((a) => <Entry key={a.id} activity={a} showPerson={showPerson} onChanged={refresh} onReply={onReply} />)}
       </ol>
       {list.hasMore && <div class="more"><Button busy={list.loadingMore} onClick={list.more}>Show older</Button></div>}
     </section>
@@ -129,7 +131,9 @@ function QuickLog({ links, onLogged }: { links: TimelineLinks; onLogged: () => v
   );
 }
 
-function Entry({ activity: a, showPerson, onChanged }: { activity: Activity; showPerson: boolean; onChanged: () => void }) {
+function Entry({ activity: a, showPerson, onChanged, onReply }: {
+  activity: Activity; showPerson: boolean; onChanged: () => void; onReply?: (a: Activity) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(a.body);
   const [subject, setSubject] = useState(a.subject);
@@ -150,7 +154,7 @@ function Entry({ activity: a, showPerson, onChanged }: { activity: Activity; sho
       <div class="entry__main">
         <div class="entry__head">
           <strong>{a.subject || (a.type === 'note' ? 'Note' : a.type[0]!.toUpperCase() + a.type.slice(1))}</strong>
-          {a.type === 'call' && a.direction && <span class="muted small">{a.direction === 'in' ? 'incoming' : 'outgoing'}</span>}
+          {(a.type === 'call' || a.type === 'email') && a.direction && <span class="muted small">{a.type === 'email' ? (a.direction === 'in' ? 'received' : 'sent') : a.direction === 'in' ? 'incoming' : 'outgoing'}</span>}
           {a.duration_minutes ? <span class="muted small">{a.duration_minutes} min</span> : null}
           {showPerson && a.person && <span class="small">with <Link href={`/people/${a.person.id}`}>{a.person.name}</Link></span>}
           {a.deal && <span class="small">· <Link href={`/deals/${a.deal.id}`}>{a.deal.title}</Link></span>}
@@ -165,6 +169,7 @@ function Entry({ activity: a, showPerson, onChanged }: { activity: Activity; sho
         <div class="entry__meta muted small">
           {a.user_name} · {formatDate(a.occurred_at)}
           {appName && a.source_url && <> · <button type="button" class="link-btn" onClick={() => StudioBridge.open(a.source_app, a.source_url)}>Open in {appName}</button></>}
+          {a.type === 'email' && onReply && <> · <button type="button" class="link-btn" onClick={() => onReply(a)}>Reply</button></>}
           {a.editable && !editing && <> · <button type="button" class="link-btn" onClick={() => setEditing(true)}>Edit</button> · <button type="button" class="link-btn" onClick={() => void remove()}>Delete</button></>}
         </div>
       </div>

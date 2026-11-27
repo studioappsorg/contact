@@ -8,6 +8,7 @@ import { ConsentCard } from './Consent';
 import { Timeline } from '../timeline';
 import { TasksPanel } from '../tasks';
 import { DealsPanel } from './Deals';
+import { Compose, type ComposeStart } from '../compose';
 import { Link, navigate } from '../router';
 import { Button, formatDate, Loading, Notice, useLoad } from '../ui';
 
@@ -21,6 +22,7 @@ function PersonView({ person, reload }: { person: Person; reload: () => void }) 
   const members = useMembers();
   const stages = useStages();
   const fields = useFields('person');
+  const [composing, setComposing] = useState<ComposeStart | null>(null);
   const setStage = async (stageId: string) => {
     await api(`/people/${person.id}`, 'PATCH', { stage_id: stageId || null });
     reload();
@@ -67,6 +69,7 @@ function PersonView({ person, reload }: { person: Person; reload: () => void }) 
               {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
+          {person.primary_email && <Button variant="primary" onClick={() => setComposing({})}>Email</Button>}
           <Button onClick={() => navigate(`/people/${person.id}/edit`)}>Edit</Button>
         </div>
       </header>
@@ -108,8 +111,13 @@ function PersonView({ person, reload }: { person: Person; reload: () => void }) 
           <ConsentCard personId={person.id} onChange={reload} />
         </aside>
         <div class="record__main">
+          {composing && (
+            <Compose person={person} start={composing} onClose={() => setComposing(null)}
+                     onSent={() => { setComposing(null); reload(); }} />
+          )}
           <TasksPanel links={{ person_id: person.id }} query={`person_id=${person.id}`} onChange={reload} />
-          <Timeline path={`/people/${person.id}/timeline`} links={{ person_id: person.id }} refreshKey={person.updated_at + (person.consent.updated_at ?? '')} onChange={reload} />
+          <Timeline path={`/people/${person.id}/timeline`} links={{ person_id: person.id }} refreshKey={person.updated_at + (person.consent.updated_at ?? '') + (person.last_activity_at ?? '')} onChange={reload}
+                    onReply={(a) => setComposing({ subject: a.subject.startsWith('Re:') ? a.subject : `Re: ${a.subject}`, in_reply_to: String(a.payload.message_id ?? ''), deal_id: a.deal?.id })} />
           <History id={person.id} />
           <div class="danger-zone">
             <div><strong>Delete this person</strong><p class="muted small">Removes them from lists and searches.</p></div>

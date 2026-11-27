@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 import { api } from '../api';
 import { useTitle } from '../hooks';
 import { useSession } from '../session';
+import { MailAccountCard, SnippetsCard } from './AccountEmail';
 import { Button, Checkbox, Field, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
 export function Account() {
@@ -41,6 +42,10 @@ export function Account() {
           <div><Button type="submit" variant="primary" busy={password.busy}>Change password</Button></div>
         </form>
         <Digest />
+      </div>
+      <div class="settings account-email">
+        <MailAccountCard />
+        <SnippetsCard />
       </div>
     </>
   );

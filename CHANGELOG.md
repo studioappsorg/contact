@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+- One-to-one email from a person's page, from your own address: through your own mail
+  server or provider (Gmail, Microsoft 365, Postmark, Mailgun, SMTP2GO, AuthSMTP presets)
+  or the business's sending settings; signature; optional Bcc to yourself.
+- Merge fields ({{first_name}}, {{organisation}}, {{my_name}}, custom fields…), snippets
+  (shared reusable emails), link an email to a deal, reply in the same thread.
+- Sent emails go on the timeline (and count as contact); failed sends are kept with the
+  mail server's reason. Do-not-contact and do-not-email block sending.
+
 ## 0.6.0
 
 - Import people from CSV: columns matched automatically (editable), organisations found or
