@@ -9,6 +9,7 @@ import { useSession } from '../session';
 import { Account } from './Account';
 import { AllAccounts, NoAccount } from './Accounts';
 import { NotFound } from './NotFound';
+import { EditOrganisation, NewOrganisation, OrganisationDetail, Organisations } from './Organisations';
 import { People } from './People';
 import { PersonDetail } from './PersonDetail';
 import { EditPerson, NewPerson } from './PersonForm';
@@ -23,6 +24,10 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/people/new', () => <NewPerson />],
   ['/people/:id/edit', (p) => <EditPerson key={p.id} id={p.id!} />],
   ['/people/:id', (p) => <PersonDetail key={p.id} id={p.id!} />],
+  ['/organisations', () => <Organisations />],
+  ['/organisations/new', () => <NewOrganisation />],
+  ['/organisations/:id/edit', (p) => <EditOrganisation key={p.id} id={p.id!} />],
+  ['/organisations/:id', (p) => <OrganisationDetail key={p.id} id={p.id!} />],
   ['/settings', () => <SettingsPage />],
   ['/users', () => <Users />],
   ['/account', () => <Account />],

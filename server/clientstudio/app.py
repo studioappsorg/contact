@@ -12,14 +12,14 @@ from fastapi.responses import RedirectResponse
 
 from . import __version__, errors, web
 from .accounts import LoginThrottle
-from .api import accounts, auth, keys, people, settings, system, users
+from .api import accounts, auth, keys, model, organisations, people, settings, system, users
 from .config import Settings
 from .db import migrate
 
 log = logging.getLogger("clientstudio")
 
 # Routers for features, in the order they appear in the API docs.
-FEATURES = [system, auth, accounts, users, keys, settings, people]
+FEATURES = [system, auth, accounts, users, keys, settings, people, organisations, model]
 
 
 def create_app(config: Settings | None = None) -> FastAPI:

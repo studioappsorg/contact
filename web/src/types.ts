@@ -81,7 +81,66 @@ export interface Address {
   country: string;
 }
 
+export interface StageRef {
+  id: string;
+  name: string;
+  colour: string;
+}
+
+export interface Stage extends StageRef {
+  position: number;
+  people: number;
+}
+
+export interface Tag {
+  id: string;
+  name: string;
+  people: number;
+  organisations: number;
+}
+
+export type FieldType = 'text' | 'number' | 'date' | 'choice' | 'yesno';
+export type FieldValue = string | number | boolean | null;
+
+export interface CustomField {
+  id: string;
+  entity: 'person' | 'organisation';
+  key: string;
+  label: string;
+  type: FieldType;
+  options: string[];
+  position: number;
+  archived: boolean;
+}
+
+export interface Consent {
+  do_not_contact: boolean;
+  do_not_email: boolean;
+  marketing_consent: 'unknown' | 'granted' | 'withdrawn';
+  updated_at: string | null;
+  can_email: boolean;
+}
+
+export interface ConsentChange {
+  field: 'do_not_contact' | 'do_not_email' | 'marketing_consent';
+  value: string;
+  source: string;
+  origin: string;
+  user_name: string;
+  at: string;
+}
+
+export interface OrgRef {
+  id: string;
+  name: string;
+  role: string;
+}
+
 export interface PersonSummary {
+  stage: StageRef | null;
+  tags: string[];
+  organisation: OrgRef | null;
+  do_not_contact: boolean;
   id: string;
   name: string;
   first_name: string;
@@ -110,6 +169,50 @@ export interface Person {
   addresses: Address[];
   primary_email: string | null;
   primary_phone: string | null;
+  stage: StageRef | null;
+  tags: string[];
+  fields: Record<string, FieldValue>;
+  organisations: OrgRef[];
+  consent: Consent;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OrgMember {
+  id: string;
+  name: string;
+  job_title: string;
+  role: string;
+  primary_email: string | null;
+  primary_phone: string | null;
+}
+
+export interface OrganisationSummary {
+  id: string;
+  name: string;
+  website: string;
+  phone: string;
+  email: string;
+  owner_user_id: string | null;
+  people: number;
+  tags: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Organisation {
+  id: string;
+  name: string;
+  website: string;
+  phone: string;
+  email: string;
+  notes: string;
+  owner_user_id: string | null;
+  source: string;
+  addresses: Address[];
+  tags: string[];
+  fields: Record<string, FieldValue>;
+  people: OrgMember[];
   created_at: string;
   updated_at: string;
 }

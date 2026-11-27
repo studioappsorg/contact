@@ -1,9 +1,10 @@
 /** Adding or changing a person: names, emails, phones, addresses, owner and notes. */
 
 import { useState } from 'preact/hooks';
-import { api, type Address, type EmailEntry, type Person, type PhoneEntry } from '../api';
-import { useDirty, useMembers, useTitle } from '../hooks';
-import { Link, navigate } from '../router';
+import { api, type Address, type EmailEntry, type FieldValue, type OrgRef, type Organisation, type Person, type PhoneEntry } from '../api';
+import { FieldInputs, OrganisationPicker, TagInput } from '../components';
+import { useDirty, useFields, useMembers, useStages, useTitle } from '../hooks';
+import { Link, navigate, useQuery } from '../router';
 import { useSession } from '../session';
 import { Button, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
 
@@ -11,7 +12,11 @@ const EMPTY_ADDRESS: Address = { label: 'work', line1: '', line2: '', city: '', 
 
 export function NewPerson() {
   useTitle('Add person');
-  return <PersonForm person={null} />;
+  const orgId = useQuery().get('organisation');
+  const [result] = useLoad(() => (orgId ? api<Organisation>(`/organisations/${orgId}`) : Promise.resolve(null)), [orgId]);
+  return <Loading result={result}>{() => result.state === 'ready' && (
+    <PersonForm person={null} initialOrgs={result.data ? [{ id: result.data.id, name: result.data.name, role: '' }] : []} />
+  )}</Loading>;
 }
 
 export function EditPerson({ id }: { id: string }) {
@@ -20,7 +25,7 @@ export function EditPerson({ id }: { id: string }) {
   return <Loading result={result}>{() => result.state === 'ready' && <PersonForm person={result.data} />}</Loading>;
 }
 
-function PersonForm({ person }: { person: Person | null }) {
+function PersonForm({ person, initialOrgs = [] }: { person: Person | null; initialOrgs?: OrgRef[] }) {
   const { session } = useSession();
   const members = useMembers();
   const [first, setFirst] = useState(person?.first_name ?? '');
@@ -33,6 +38,12 @@ function PersonForm({ person }: { person: Person | null }) {
   const [emails, setEmails] = useState<EmailEntry[]>(person?.emails.length ? person.emails : [{ email: '', label: 'work', is_primary: true }]);
   const [phones, setPhones] = useState<PhoneEntry[]>(person?.phones.length ? person.phones : [{ phone: '', label: 'mobile', is_primary: true }]);
   const [addresses, setAddresses] = useState<Address[]>(person?.addresses ?? []);
+  const [stageId, setStageId] = useState(person?.stage?.id ?? '');
+  const [tags, setTags] = useState<string[]>(person?.tags ?? []);
+  const [fieldValues, setFieldValues] = useState<Record<string, FieldValue>>(person?.fields ?? {});
+  const [orgs, setOrgs] = useState<OrgRef[]>(person?.organisations ?? initialOrgs);
+  const stages = useStages();
+  const fields = useFields('person');
   const [touched, setTouched] = useState(false);
   useDirty(touched);
   const mark = <T,>(set: (v: T) => void) => (v: T) => { set(v); setTouched(true); };
@@ -44,6 +55,10 @@ function PersonForm({ person }: { person: Person | null }) {
       emails: emails.filter((e) => e.email.trim()),
       phones: phones.filter((p) => p.phone.trim()),
       addresses: addresses.filter((a) => Object.entries(a).some(([k, v]) => k !== 'label' && String(v).trim())),
+      stage_id: stageId || null,
+      tags,
+      fields: fieldValues,
+      organisations: orgs.map((o) => ({ organisation_id: o.id, role: o.role })),
     };
     const saved = person
       ? await api<Person>(`/people/${person.id}`, 'PATCH', body)
@@ -69,6 +84,23 @@ function PersonForm({ person }: { person: Person | null }) {
         </div>
 
         <div class="card form-card">
+          <h2>Organisations</h2>
+          {orgs.map((o, i) => (
+            <div class="repeat__row" key={o.id}>
+              <strong class="repeat__name">{o.name}</strong>
+              <input value={o.role} placeholder="Role, e.g. Director" aria-label={`Role at ${o.name}`}
+                     onInput={(e) => mark(setOrgs)(replace(orgs, i, { ...o, role: e.currentTarget.value }))} />
+              <button type="button" class="icon-btn" aria-label={`Remove ${o.name}`} title="Remove"
+                      onClick={() => mark(setOrgs)(orgs.filter((_, j) => j !== i))}>✕</button>
+            </div>
+          ))}
+          <OrganisationPicker exclude={orgs.map((o) => o.id)}
+                              onPick={(o) => mark(setOrgs)([...orgs, { id: o.id, name: o.name, role: '' }])}
+                              onCreate={(name) => void api<Organisation>('/organisations', 'POST', { name })
+                                .then((o) => mark(setOrgs)([...orgs, { id: o.id, name: o.name, role: '' }]))} />
+        </div>
+
+        <div class="card form-card">
           <h2>Email and phone</h2>
           <Repeat items={emails} onItems={mark(setEmails)} blank={{ email: '', label: 'work', is_primary: false }} addLabel="Add email"
                   render={(e, set) => (
@@ -86,7 +118,7 @@ function PersonForm({ person }: { person: Person | null }) {
                       <LabelPicker value={p.label} options={['mobile', 'work', 'home', 'other']} onValue={(label) => set({ ...p, label })} />
                     </>
                   )} />
-          <p class="hint">The first of each is the one used by default. Drag isn't needed: use ↑ to make one first.</p>
+          <p class="hint">The first of each is used by default. Use ↑ to make another one first.</p>
         </div>
 
         <div class="card form-card">
@@ -114,11 +146,15 @@ function PersonForm({ person }: { person: Person | null }) {
         <div class="card form-card">
           <h2>More</h2>
           <div class="form-grid">
+            <Select label="Stage" value={stageId} onValue={mark(setStageId)}
+                    options={[['', 'No stage'], ...stages.map((s): [string, string] => [s.id, s.name])]} />
+            <TagInput value={tags} onValue={mark(setTags)} />
             <Select label="Owner" value={owner} onValue={mark(setOwner)} hint="Who looks after this person."
                     options={[['', 'No one'], ...members.map((m): [string, string] => [m.id, m.name || m.email])]} />
             <Field label="Time zone" value={timezone} onValue={mark(setTimezone)} placeholder="e.g. Australia/Perth"
                    hint="Blank uses the account's time zone." />
           </div>
+          <FieldInputs fields={fields} values={fieldValues} onValues={mark(setFieldValues)} />
           <TextArea label="Notes" value={notes} onValue={mark(setNotes)} rows={5} />
         </div>
 

@@ -1,23 +1,43 @@
 import { useState } from 'preact/hooks';
 import type { PersonSummary } from '../api';
-import { memberName, useMembers, useTitle } from '../hooks';
+import { StageBadge, Tags } from '../components';
+import { memberName, useMembers, useStages, useTitle } from '../hooks';
 import { Link, navigate, useQuery } from '../router';
 import { useSession } from '../session';
 import { Button, EmptyState, formatDate, Notice, PageHeader, useDebounced, usePaged } from '../ui';
+
+export const CONSENT_FILTERS: Array<[string, string]> = [
+  ['', 'Any consent'],
+  ['can_email', 'Can be emailed'],
+  ['granted', 'Marketing: yes'],
+  ['withdrawn', 'Marketing: withdrawn'],
+  ['do_not_email', 'Do not email'],
+  ['do_not_contact', 'Do not contact'],
+];
 
 export function People() {
   useTitle('People');
   const query = useQuery();
   const { session } = useSession();
   const members = useMembers();
+  const stages = useStages();
   const [q, setQ] = useState(query.get('q') ?? '');
   const [owner, setOwner] = useState(query.get('owner') ?? '');
   const [order, setOrder] = useState(query.get('order') ?? 'name');
+  const [stage, setStage] = useState(query.get('stage') ?? '');
+  const [tag, setTag] = useState(query.get('tag') ?? '');
+  const [consent, setConsent] = useState(query.get('consent') ?? '');
+  const organisation = query.get('organisation') ?? '';
   const term = useDebounced(q);
   const params = new URLSearchParams({ order });
   if (term) params.set('q', term);
   if (owner) params.set('owner', owner === 'me' ? session.user.id : owner);
+  if (stage) params.set('stage', stage);
+  if (tag) params.set('tag', tag);
+  if (consent) params.set('consent', consent);
+  if (organisation) params.set('organisation', organisation);
   const list = usePaged<PersonSummary>(`/people?${params}`);
+  const filtered = Boolean(term || owner || stage || tag || consent || organisation);
 
   return (
     <>
@@ -26,11 +46,19 @@ export function People() {
       <div class="toolbar">
         <input class="search" type="search" placeholder="Search name, email, phone or job title" value={q}
                onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search people" />
+        <select value={stage} onChange={(e) => setStage(e.currentTarget.value)} aria-label="Stage">
+          <option value="">Any stage</option>
+          {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          <option value="none">No stage</option>
+        </select>
         <select value={owner} onChange={(e) => setOwner(e.currentTarget.value)} aria-label="Owner">
           <option value="">Everyone's</option>
           <option value="me">Mine</option>
           <option value="none">No owner</option>
           {members.filter((m) => m.id !== session.user.id).map((m) => <option key={m.id} value={m.id}>{m.name || m.email}</option>)}
+        </select>
+        <select value={consent} onChange={(e) => setConsent(e.currentTarget.value)} aria-label="Consent">
+          {CONSENT_FILTERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <select value={order} onChange={(e) => setOrder(e.currentTarget.value)} aria-label="Order">
           <option value="name">By name</option>
@@ -38,30 +66,37 @@ export function People() {
           <option value="created">Newest first</option>
         </select>
       </div>
+      {(tag || organisation) && (
+        <p class="filter-note">
+          {tag && <>Tagged <span class="tag">{tag}</span> <button type="button" class="link-btn" onClick={() => setTag('')}>clear</button></>}
+          {organisation && <> In one organisation <Link href="/people">clear</Link></>}
+        </p>
+      )}
       {list.error && <Notice tone="error">{list.error}</Notice>}
       {list.state === 'loading' && <p class="muted">Loading…</p>}
       {list.state === 'ready' && list.items.length === 0 && (
-        term || owner
-          ? <EmptyState title="No one matches"><p>Try a different search.</p></EmptyState>
+        filtered
+          ? <EmptyState title="No one matches"><p>Try a different search or filter.</p></EmptyState>
           : <EmptyState title="No people yet"><p>Add the first person you deal with.</p></EmptyState>
       )}
       {list.items.length > 0 && (
         <table class="table">
           <thead>
-            <tr>
-              <th>Name</th><th>Email</th><th>Phone</th>
-              <th>Owner</th><th>Changed</th>
-            </tr>
+            <tr><th>Name</th><th>Organisation</th><th>Email</th><th>Phone</th><th>Stage</th><th>Owner</th><th>Changed</th></tr>
           </thead>
           <tbody>
             {list.items.map((p) => (
               <tr key={p.id}>
                 <td>
                   <Link href={`/people/${p.id}`} class="row-link"><strong>{p.name}</strong></Link>
+                  {p.do_not_contact && <span class="badge badge--danger" title="Do not contact">DNC</span>}
                   {p.job_title && <div class="muted small">{p.job_title}</div>}
+                  <Tags tags={p.tags} />
                 </td>
+                <td>{p.organisation && <Link href={`/organisations/${p.organisation.id}`}>{p.organisation.name}</Link>}</td>
                 <td>{p.primary_email ?? ''}</td>
                 <td>{p.primary_phone ?? ''}</td>
+                <td><StageBadge stage={p.stage} /></td>
                 <td>{memberName(members, p.owner_user_id)}</td>
                 <td class="muted small">{formatDate(p.updated_at)}</td>
               </tr>
@@ -69,10 +104,7 @@ export function People() {
           </tbody>
         </table>
       )}
-      {list.hasMore && (
-        <div class="more"><Button busy={list.loadingMore} onClick={list.more}>Show more</Button></div>
-      )}
+      {list.hasMore && <div class="more"><Button busy={list.loadingMore} onClick={list.more}>Show more</Button></div>}
     </>
   );
 }
-

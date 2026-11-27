@@ -1,7 +1,7 @@
 /** Small hooks shared by screens: titles for the browser and hub tab, and the account's logins. */
 
 import { useEffect, useState } from 'preact/hooks';
-import { all, type Member } from './api';
+import { all, api, type CustomField, type Member, type Stage } from './api';
 import { StudioBridge } from './bridge';
 import { currentPath, onRouteChange } from './router';
 
@@ -65,4 +65,31 @@ export function useEmbedded(): boolean {
   const [embedded, setEmbedded] = useState(StudioBridge.embedded);
   useEffect(() => StudioBridge.on('embedded', (p) => setEmbedded(Boolean(p.embedded))), []);
   return embedded;
+}
+
+let stagesCache: Promise<Stage[]> | null = null;
+let fieldsCache: Promise<CustomField[]> | null = null;
+
+/** Forget cached stages and fields (after Settings changes them). */
+export function resetModel(): void {
+  stagesCache = null;
+  fieldsCache = null;
+}
+
+export function useStages(): Stage[] {
+  const [stages, setStages] = useState<Stage[]>([]);
+  useEffect(() => {
+    stagesCache ??= api<{ data: Stage[] }>('/stages').then((r) => r.data).catch(() => []);
+    void stagesCache.then(setStages);
+  }, []);
+  return stages;
+}
+
+export function useFields(entity: 'person' | 'organisation'): CustomField[] {
+  const [fields, setFields] = useState<CustomField[]>([]);
+  useEffect(() => {
+    fieldsCache ??= api<{ data: CustomField[] }>('/fields').then((r) => r.data).catch(() => []);
+    void fieldsCache.then((all) => setFields(all.filter((f) => f.entity === entity)));
+  }, [entity]);
+  return fields;
 }

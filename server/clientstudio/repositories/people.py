@@ -19,6 +19,8 @@ from ..errors import ProblemError, not_found
 from ..ids import new_id
 from ..paging import Page, after_clause
 from ..schemas import Label, Long, Short, Strict, normalise_email, phone_digits
+from . import model
+from .model import ConsentIn, OrgLink
 
 SOURCES = ("manual", "import", "form", "booking", "api", "email", "ledger", "mail")
 
@@ -47,6 +49,10 @@ class AddressIn(Strict):
 
 class PersonFields(Strict):
     first_name: Short = ""
+    stage_id: str | None = None
+    tags: list[str] = Field(default_factory=list, max_length=50)
+    fields: dict[str, Any] = Field(default_factory=dict)
+    organisations: list[OrgLink] = Field(default_factory=list, max_length=20)
     last_name: Short = ""
     display_name: Short = ""
     job_title: Short = ""
@@ -60,12 +66,17 @@ class PersonFields(Strict):
 
 class PersonCreate(PersonFields):
     source: Literal["manual", "import", "form", "booking", "api", "email", "ledger", "mail"] = "manual"
+    consent: ConsentIn | None = None
 
 
 class PersonUpdate(Strict):
     """Only the fields sent are changed. A list sent replaces the whole list."""
 
     first_name: Short | None = None
+    stage_id: str | None = None
+    tags: list[str] | None = Field(default=None, max_length=50)
+    fields: dict[str, Any] | None = None
+    organisations: list[OrgLink] | None = Field(default=None, max_length=20)
     last_name: Short | None = None
     display_name: Short | None = None
     job_title: Short | None = None
@@ -77,7 +88,8 @@ class PersonUpdate(Strict):
     addresses: list[AddressIn] | None = Field(default=None, max_length=10)
 
 
-SCALARS = ("first_name", "last_name", "display_name", "job_title", "timezone", "notes", "owner_user_id")
+SCALARS = ("first_name", "last_name", "display_name", "job_title", "timezone", "notes", "owner_user_id", "stage_id")
+NULLABLE = ("owner_user_id", "stage_id")
 
 
 def display_of(first: str, last: str, display: str, email: str | None = None) -> str:
@@ -189,6 +201,12 @@ def _resort(conn: sqlite3.Connection, person_id: str) -> None:
 EXTENSIONS: list[Any] = []
 
 
+def _organisations(conn: sqlite3.Connection, person_id: str) -> list[dict[str, Any]]:
+    from .organisations import of_person
+
+    return of_person(conn, person_id)
+
+
 def view(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
     row = _row(conn, person_id)
     emails = [
@@ -217,6 +235,11 @@ def view(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
         "addresses": addresses_of(conn, "person", person_id),
         "primary_email": emails[0]["email"] if emails else None,
         "primary_phone": phones[0]["phone"] if phones else None,
+        "stage": model.stage(conn, row["stage_id"]) if row["stage_id"] else None,
+        "tags": model.tag_names(conn, "person", person_id),
+        "fields": model.field_values(conn, "person", person_id),
+        "organisations": _organisations(conn, person_id),
+        "consent": model.consent_of(conn, person_id),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -234,9 +257,11 @@ def create(conn: sqlite3.Connection, who: Principal | None, body: PersonCreate) 
     _require_name(body.first_name, body.last_name, body.display_name, body.emails)
     person_id = new_id("person")
     moment = now()
+    if body.stage_id:
+        model.stage(conn, body.stage_id)
     conn.execute(
         "INSERT INTO people (id, first_name, last_name, display_name, job_title, timezone, notes,"
-        " owner_user_id, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " owner_user_id, source, stage_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             person_id,
             body.first_name,
@@ -247,22 +272,33 @@ def create(conn: sqlite3.Connection, who: Principal | None, body: PersonCreate) 
             body.notes,
             body.owner_user_id,
             body.source,
+            body.stage_id,
             moment,
             moment,
         ),
     )
+    model.set_tags(conn, "person", person_id, body.tags)
+    model.set_field_values(conn, "person", person_id, body.fields)
+    if body.organisations:
+        from .organisations import set_person_organisations
+
+        set_person_organisations(conn, person_id, body.organisations)
     _write_emails(conn, person_id, body.emails)
     _write_phones(conn, person_id, body.phones)
     write_addresses(conn, "person", person_id, body.addresses)
     _resort(conn, person_id)
     audit.record(conn, who, "person", person_id, "created", {"name": [None, view(conn, person_id)["name"]]})
+    if body.consent:
+        model.set_consent(conn, who, person_id, body.consent)
     return person_id
 
 
 def update(conn: sqlite3.Connection, who: Principal | None, person_id: str, body: PersonUpdate) -> None:
     before = view(conn, person_id)
     sent = body.model_dump(exclude_unset=True)
-    scalars = {k: v if k == "owner_user_id" else (v or "") for k, v in sent.items() if k in SCALARS}
+    scalars = {k: v if k in NULLABLE else (v or "") for k, v in sent.items() if k in SCALARS}
+    if scalars.get("stage_id"):
+        model.stage(conn, scalars["stage_id"])
     if scalars:
         sets = ", ".join(f"{k} = ?" for k in scalars)
         conn.execute(f"UPDATE people SET {sets} WHERE id = ?", (*scalars.values(), person_id))
@@ -272,11 +308,21 @@ def update(conn: sqlite3.Connection, who: Principal | None, person_id: str, body
         _write_phones(conn, person_id, body.phones)
     if body.addresses is not None:
         write_addresses(conn, "person", person_id, body.addresses)
+    if body.tags is not None:
+        model.set_tags(conn, "person", person_id, body.tags)
+    if body.fields is not None:
+        model.set_field_values(conn, "person", person_id, body.fields)
+    if body.organisations is not None:
+        from .organisations import set_person_organisations
+
+        set_person_organisations(conn, person_id, body.organisations)
     after = view(conn, person_id)
     if not (after["name"] or after["emails"]):
         raise ProblemError(422, "name-required", "Give the person a name or an email address", None)
     _resort(conn, person_id)
-    keys = [*scalars, *(k for k in ("emails", "phones", "addresses") if k in sent)]
+    keys = [*scalars, *(k for k in ("emails", "phones", "addresses", "tags", "fields", "organisations") if k in sent)]
+    if "stage_id" in keys:
+        keys[keys.index("stage_id")] = "stage"
     changes = audit.diff({k: before[k] for k in keys}, {k: after[k] for k in keys})
     if changes:
         conn.execute("UPDATE people SET updated_at = ? WHERE id = ?", (now(), person_id))
@@ -375,6 +421,10 @@ def summary(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
         "primary_email": email,
         "primary_phone": phone["phone"] if phone else None,
         "owner_user_id": row["owner_user_id"],
+        "stage": model.stage(conn, row["stage_id"]) if row["stage_id"] else None,
+        "tags": model.tag_names(conn, "person", person_id),
+        "organisation": next(iter(_organisations(conn, person_id)), None),
+        "do_not_contact": bool(row["do_not_contact"]),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -402,3 +452,45 @@ def find_by_phone(conn: sqlite3.Connection, phone: str) -> str | None:
         (digits,),
     ).fetchone()
     return row["id"] if row else None
+
+
+# ---------------------------------------------------------------------------
+# List filters
+
+
+def _stage_filter(value: str) -> tuple[str, list[Any]]:
+    return ("p.stage_id IS NULL", []) if value == "none" else ("p.stage_id = ?", [value])
+
+
+def _tag_filter(value: str) -> tuple[str, list[Any]]:
+    return (
+        "EXISTS (SELECT 1 FROM entity_tags e JOIN tags t ON t.id = e.tag_id"
+        " WHERE e.entity = 'person' AND e.entity_id = p.id AND t.name = ?)",
+        [value.strip().lower()],
+    )
+
+
+def _organisation_filter(value: str) -> tuple[str, list[Any]]:
+    return (
+        "EXISTS (SELECT 1 FROM person_organisations po WHERE po.person_id = p.id AND po.organisation_id = ?)",
+        [value],
+    )
+
+
+_CONSENT = {
+    "can_email": "p.do_not_contact = 0 AND p.do_not_email = 0",
+    "do_not_contact": "p.do_not_contact = 1",
+    "do_not_email": "p.do_not_email = 1",
+    "granted": "p.marketing_consent = 'granted'",
+    "withdrawn": "p.marketing_consent = 'withdrawn'",
+    "unknown": "p.marketing_consent = 'unknown'",
+}
+
+
+def _consent_filter(value: str) -> tuple[str, list[Any]]:
+    if value not in _CONSENT:
+        raise ProblemError(422, "bad-filter", "Unknown consent filter", f"Use one of: {', '.join(_CONSENT)}.")
+    return _CONSENT[value], []
+
+
+FILTERS.update(stage=_stage_filter, tag=_tag_filter, organisation=_organisation_filter, consent=_consent_filter)

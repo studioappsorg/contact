@@ -2,7 +2,9 @@
 
 import { useState } from 'preact/hooks';
 import { api, type HistoryEntry, type Person } from '../api';
-import { memberName, useMembers, useTitle } from '../hooks';
+import { Tags, formatFieldValue } from '../components';
+import { memberName, useFields, useMembers, useStages, useTitle } from '../hooks';
+import { ConsentCard } from './Consent';
 import { Link, navigate } from '../router';
 import { Button, formatDate, Loading, Notice, useLoad } from '../ui';
 
@@ -14,6 +16,12 @@ export function PersonDetail({ id }: { id: string }) {
 
 function PersonView({ person, reload }: { person: Person; reload: () => void }) {
   const members = useMembers();
+  const stages = useStages();
+  const fields = useFields('person');
+  const setStage = async (stageId: string) => {
+    await api(`/people/${person.id}`, 'PATCH', { stage_id: stageId || null });
+    reload();
+  };
   const [error, setError] = useState<string | null>(null);
   const remove = async () => {
     if (!confirm(`Delete ${person.name}? Their details and history go with them.`)) return;
@@ -24,7 +32,6 @@ function PersonView({ person, reload }: { person: Person; reload: () => void }) 
       setError(e instanceof Error ? e.message : String(e));
     }
   };
-  void reload;
 
   return (
     <>
@@ -32,14 +39,31 @@ function PersonView({ person, reload }: { person: Person; reload: () => void }) 
       <header class="record-head card">
         <div class="avatar" aria-hidden="true">{initials(person.name)}</div>
         <div class="record-head__main">
-          <h1>{person.name}</h1>
-          {person.job_title && <p class="muted">{person.job_title}</p>}
+          <h1>{person.name} {person.consent.do_not_contact && <span class="badge badge--danger">Do not contact</span>}</h1>
+          <p class="muted">
+            {[person.job_title, ...person.organisations.map((o) => o.name)].filter(Boolean).length > 0 && (
+              <>
+                {person.job_title}
+                {person.organisations.map((o, i) => (
+                  <span key={o.id}>{i === 0 && person.job_title ? ' at ' : i > 0 ? ', ' : ''}<Link href={`/organisations/${o.id}`}>{o.name}</Link></span>
+                ))}
+              </>
+            )}
+          </p>
+          <Tags tags={person.tags} href={(t) => `/people?tag=${encodeURIComponent(t)}`} />
           <p class="record-head__reach">
             {person.primary_email && <a href={`mailto:${person.primary_email}`}>{person.primary_email}</a>}
             {person.primary_phone && <a href={`tel:${person.primary_phone.replace(/\s+/g, '')}`}>{person.primary_phone}</a>}
           </p>
         </div>
         <div class="page-header__actions">
+          <label class="stage-picker">
+            <span class="muted small">Stage</span>
+            <select value={person.stage?.id ?? ''} aria-label="Stage" onChange={(e) => void setStage(e.currentTarget.value)}>
+              <option value="">No stage</option>
+              {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
           <Button onClick={() => navigate(`/people/${person.id}/edit`)}>Edit</Button>
         </div>
       </header>
@@ -59,11 +83,18 @@ function PersonView({ person, reload }: { person: Person; reload: () => void }) 
               {person.addresses.map((a, i) => (
                 <div key={i}><dt>{a.label} address</dt><dd>{formatAddress(a)}</dd></div>
               ))}
+              {person.organisations.map((o) => (
+                <div key={o.id}><dt>{o.role || 'Organisation'}</dt><dd><Link href={`/organisations/${o.id}`}>{o.name}</Link></dd></div>
+              ))}
+              {fields.filter((f) => person.fields[f.key] != null).map((f) => (
+                <div key={f.key}><dt>{f.label}</dt><dd>{formatFieldValue(f, person.fields[f.key] ?? null)}</dd></div>
+              ))}
               <div><dt>Owner</dt><dd>{memberName(members, person.owner_user_id) || '—'}</dd></div>
               {person.timezone && <div><dt>Time zone</dt><dd>{person.timezone}</dd></div>}
               <div><dt>Added</dt><dd>{formatDate(person.created_at)} <span class="muted small">({person.source})</span></dd></div>
             </dl>
           </section>
+          <ConsentCard personId={person.id} onChange={reload} />
         </aside>
         <div class="record__main">
           <section class="card">

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+- Organisations: details, address, tags, custom fields, owner; people linked with a role.
+- Lifecycle stages (Lead → Prospect → Client → Past client), editable, coloured and ordered;
+  removing one moves its people to another.
+- Tags on people and organisations; rename (onto another merges), delete, counts.
+- Custom fields for people and organisations: text, number, date, choice, yes/no; archive.
+- Consent: do not contact, do not email, marketing consent — each change kept with its source.
+- People list filters: stage, tag, organisation, consent; person page stage switcher.
+
 ## 0.1.0
 
 - Project on the MailStudio stack: FastAPI + SQLite, Preact web app, Docker image, CI.
