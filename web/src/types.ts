@@ -289,3 +289,37 @@ export interface SmtpSettings {
   password_set: boolean;
   configured: boolean;
 }
+
+export interface PipelineStage {
+  id: string;
+  name: string;
+  position: number;
+  probability: number;
+  kind: 'open' | 'won' | 'lost';
+  deals: number;
+  total: number;
+}
+
+export interface Deal {
+  id: string;
+  title: string;
+  person: { id: string; name: string } | null;
+  organisation: { id: string; name: string } | null;
+  value: number;
+  currency: string;
+  expected_close: string | null;
+  stage: { id: string; name: string; kind: 'open' | 'won' | 'lost'; probability: number } | null;
+  position: number;
+  owner_user_id: string | null;
+  status: 'open' | 'won' | 'lost';
+  lost_reason: string;
+  notes: string;
+  closed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BoardColumn extends Omit<PipelineStage, 'deals'> {
+  deals: Deal[];
+  count: number;
+}

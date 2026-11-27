@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- Deals: title, value and currency, person and/or organisation, expected close, owner, notes.
+- Pipeline with editable open stages (each with a likelihood) and fixed Won and Lost;
+  removing a stage moves its deals; editable list of reasons deals are lost.
+- Board: drag deals between stages and up and down; column counts and totals; won and lost
+  in the last 30 days. List view with open/won/lost/all and search; mine or everyone's.
+- Deal page: stage steps, Won, Lost (with a reason), Reopen; tasks and timeline for the deal;
+  changes logged on the deal, its person and organisation.
+- Deals panels on person and organisation pages.
+
 ## 0.4.0
 
 - Tasks: title, notes, due date and optional time (in the account's time zone), priority,

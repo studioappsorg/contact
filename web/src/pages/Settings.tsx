@@ -5,6 +5,7 @@ import { api, type ApiKey, type GeneralSettings } from '../api';
 import { useTitle } from '../hooks';
 import { FieldsCard, StagesCard, TagsCard } from './SettingsModel';
 import { EmailCard } from './SettingsEmail';
+import { PipelineCard } from './SettingsPipeline';
 import { useSession } from '../session';
 import { Button, Checkbox, CopyText, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
@@ -22,6 +23,7 @@ export function SettingsPage() {
         <General />
         <EmailCard />
         <StagesCard />
+        <PipelineCard />
         <FieldsCard />
         <TagsCard />
         <ApiKeys />

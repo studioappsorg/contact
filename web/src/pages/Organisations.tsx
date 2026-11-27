@@ -9,6 +9,7 @@ import { Button, EmptyState, Field, formatDate, Loading, Notice, PageHeader, Sel
 import { formatAddress, History, initials } from './PersonDetail';
 import { Timeline } from '../timeline';
 import { TasksPanel } from '../tasks';
+import { DealsPanel } from './Deals';
 
 export function Organisations() {
   useTitle('Organisations');
@@ -114,6 +115,7 @@ function OrganisationView({ org, reload }: { org: Organisation; reload: () => vo
               <div><dt>Added</dt><dd>{formatDate(org.created_at)}</dd></div>
             </dl>
           </section>
+          <DealsPanel path={`/organisations/${org.id}/deals`} newHref={`/deals/new?organisation=${org.id}`} />
           {org.notes && <section class="card"><h2 class="card__title">Notes</h2><p class="pre">{org.notes}</p></section>}
         </aside>
         <div class="record__main">

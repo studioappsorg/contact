@@ -206,7 +206,11 @@ def _names(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
         o = conn.execute("SELECT name FROM organisations WHERE id = ?", (row["organisation_id"],)).fetchone()
         if o:
             org = {"id": row["organisation_id"], "name": o["name"]}
-    if row["deal_id"] and conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'deals'").fetchone():
+    if (
+        "deal_id" in row.keys()  # noqa: SIM118 (sqlite3.Row: `in` checks values)
+        and row["deal_id"]
+        and conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'deals'").fetchone()
+    ):
         d = conn.execute("SELECT title FROM deals WHERE id = ?", (row["deal_id"],)).fetchone()
         if d:
             deal = {"id": row["deal_id"], "title": d["title"]}
