@@ -18,7 +18,7 @@ from typing import Any
 
 import httpx
 
-from . import tenancy
+from . import netguard, tenancy
 from .config import Settings
 from .db import connect, now, transaction
 from .ids import new_id
@@ -81,6 +81,7 @@ def deliver_due(conn: sqlite3.Connection, client: httpx.Client) -> int:
         body = row["payload"].encode()
         error = ""
         try:
+            netguard.check_resolved(row["url"])
             response = client.post(
                 row["url"],
                 content=body,
@@ -95,6 +96,8 @@ def deliver_due(conn: sqlite3.Connection, client: httpx.Client) -> int:
                 error = f"HTTP {response.status_code}"
         except httpx.HTTPError as exc:
             error = str(exc) or exc.__class__.__name__
+        except netguard.BlockedAddress:
+            error = "It points at a private address, which webhooks can't use."
         attempts = row["attempts"] + 1
         with transaction(conn):
             if not error:

@@ -29,6 +29,7 @@ export const NAV: NavItem[] = [
   { href: '/sequences', label: 'Sequences' },
   { href: '/settings', label: 'Settings', owners: true },
   { href: '/users', label: 'Users' },
+  { href: '/help', label: 'Help' },
 ];
 
 export const HOME = '/today';

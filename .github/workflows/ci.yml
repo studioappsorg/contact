@@ -45,3 +45,15 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
+
+  installer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n install/install.sh
+      - run: shellcheck -S warning install/install.sh
+      - name: Dry runs (own address, then beside the other Studio apps)
+        run: |
+          bash install/install.sh --dry-run --yes --domain clients.example.com --dir /tmp/a/cs --studio-dir /tmp/a/studio
+          bash install/install.sh --dry-run --yes --shared --domain studio.example.com --dir /tmp/b/cs --studio-dir /tmp/b/studio
+          test -f /tmp/a/cs/Caddyfile && test -f /tmp/b/studio/apps/clientstudio.caddy

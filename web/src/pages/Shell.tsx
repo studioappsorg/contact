@@ -21,6 +21,7 @@ import { EditPerson, NewPerson } from './PersonForm';
 import { SettingsPage } from './Settings';
 import { Users } from './Users';
 import { Today } from './Today';
+import { Help } from './Help';
 
 type Params = Record<string, string>;
 
@@ -45,6 +46,7 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/sequences/:id', (p) => <SequenceDetail key={p.id} id={p.id!} />],
   ['/settings', () => <SettingsPage />],
   ['/users', () => <Users />],
+  ['/help', () => <Help />],
   ['/account', () => <Account />],
   ['/accounts', () => <AllAccounts />],
 ];

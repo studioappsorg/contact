@@ -12,14 +12,14 @@
   --ui-input-border: #d5cab6;
   --ui-text: #2f2a22;
   --ui-label: #5c5244;
-  --ui-muted: #7a6f5e;
+  --ui-muted: #6b6050;
   --ui-accent: #4768da;
   --ui-accent-hover: #3656c7;
   --ui-accent-soft: #e3e5ee;
   --ui-accent-text: #3552b8;
   --ui-danger: #b83c33;
   --ui-danger-soft: #f6e5dd;
-  --ui-success: #237a4b;
+  --ui-success: #1d6b41;
   --ui-success-soft: #e3ede0;
   --ui-focus: #4768da33;
   --ui-link: var(--ui-accent-text);
@@ -47,8 +47,8 @@
   --ui-text: #e9eef8;
   --ui-label: #c2cde2;
   --ui-muted: #9dabc6;
-  --ui-accent: #3b7dd8;
-  --ui-accent-hover: #4a8be3;
+  --ui-accent: #2f6cc4;  /* 1.0: darker than the family blue so white button text passes WCAG AA */
+  --ui-accent-hover: #3b7dd8;
   --ui-accent-soft: #25406a;
   --ui-accent-text: #cfe1fb;
   --ui-danger: #f29890;
@@ -928,3 +928,38 @@ li.is-archived { opacity: .6; }
 .list-link { justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--ui-border); width: 100%; }
 .list-links { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .list-links .add-row select, .list-links .add-row input { padding: 7px 9px; border: 1px solid var(--ui-input-border); border-radius: 8px; background: var(--ui-surface); }
+
+/* ---- 1.0: help, getting started, settings sections, phone ------------------------- */
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.link-button { border: 0; background: none; padding: 0; color: var(--ui-accent-text); cursor: pointer; text-decoration: underline; font: inherit; }
+.jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+.settings__group { display: flex; flex-direction: column; gap: 20px; }
+.settings__group, .help__topic { scroll-margin-top: 16px; }
+.help { display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
+.help__topic h2 { margin: 0 0 6px; font-size: 18px; }
+.help__topic p, .help__topic ul { margin: 6px 0; line-height: 1.55; }
+kbd { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 5px; border: 1px solid var(--ui-border); border-bottom-width: 2px; border-radius: 4px; background: var(--ui-surface); }
+.guide-card { margin-bottom: 14px; }
+.guide-card__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.guide-steps { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.guide-steps li { display: flex; gap: 10px; align-items: flex-start; }
+.guide-steps__mark { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--ui-border); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.guide-steps li.is-done .guide-steps__mark { background: var(--ui-accent); border-color: var(--ui-accent); color: #fff; }
+.guide-steps li.is-done s { color: var(--ui-muted); }
+.empty__actions { justify-content: center; margin-top: 10px; }
+
+@media (max-width: 760px) {
+  /* One row of sections that scrolls sideways, instead of two or three rows of links. */
+  .app-bar__nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+                  margin: 0 -12px; padding: 0 12px; mask-image: linear-gradient(to right, #000 92%, transparent); }
+  .app-bar__nav::-webkit-scrollbar { display: none; }
+  .app-bar__nav .app-bar__link { white-space: nowrap; flex: none; }
+  .content { padding-left: 12px; padding-right: 12px; }
+  .table td, .table th { padding-left: 10px; padding-right: 10px; }
+  .row-actions { flex-wrap: wrap; }
+  .list-link { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .jump { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .jump .chip { flex: none; }
+}
+:root[data-theme="dark"] .brand__accent { color: var(--ui-link); }

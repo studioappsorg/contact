@@ -21,7 +21,7 @@ export function Users() {
       {error && <Notice tone="error">{error}</Notice>}
       <Loading result={result}>{() => result.state === 'ready' && (
         <table class="table">
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last login</th>{owner && <th />}</tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last login</th>{owner && <th><span class="sr-only">Actions</span></th>}</tr></thead>
           <tbody>
             {result.data.data.map((m) => (
               <tr key={m.id}>

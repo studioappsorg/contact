@@ -81,3 +81,13 @@ def test_security_headers_and_web_app(client: TestClient) -> None:
     r = client.get("/api/v1/health")
     assert r.headers["content-security-policy"] == "frame-ancestors 'self'"
     assert r.headers["x-frame-options"] == "SAMEORIGIN"
+
+
+def test_getting_started(client: TestClient) -> None:
+    csrf = {"X-CSRF-Token": login(client)}
+    steps = {s["key"]: s["done"] for s in client.get("/api/v1/getting-started").json()["steps"]}
+    assert steps == {"people": False, "email": False, "sequence": False, "mailstudio": False, "website": False}
+    client.post("/api/v1/people", json={"first_name": "Ann"}, headers=csrf)
+    client.put("/api/v1/settings/website", json={"allowed_origins": ["https://acme.example"]}, headers=csrf)
+    steps = {s["key"]: s["done"] for s in client.get("/api/v1/getting-started").json()["steps"]}
+    assert steps["people"] and steps["website"] and not steps["email"]

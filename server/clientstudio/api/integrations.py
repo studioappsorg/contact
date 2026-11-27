@@ -12,7 +12,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import EmailStr, Field, HttpUrl
 
-from .. import events, integrations
+from .. import events, integrations, netguard
 from ..db import connect, now, transaction
 from ..deps import Db, MainDb, OwnerKey, OwnerReadKey, ReadKey, WriteKey
 from ..errors import ProblemError, not_found
@@ -128,11 +128,21 @@ def list_webhooks(conn: Db, _: OwnerReadKey) -> dict[str, Any]:
     return {"data": data, "events": list(events.EVENTS)}
 
 
+def _public_only(url: str) -> None:
+    try:
+        netguard.check_literal(url)
+    except netguard.BlockedAddress as exc:
+        raise ProblemError(
+            422, "private-address", "Webhooks must go to a public address", f"{exc} is on a private network."
+        ) from exc
+
+
 @router.post("/webhooks", status_code=201, summary="Add a webhook; its signing secret is shown once")
 def add_webhook(body: WebhookIn, conn: Db, _: OwnerKey) -> dict[str, Any]:
     unknown = [e for e in body.events if e != "*" and e not in events.EVENTS]
     if unknown:
         raise ProblemError(422, "unknown-events", "Unknown events", ", ".join(unknown))
+    _public_only(str(body.url))
     hook_id = new_id("webhook")
     secret = "whsec_" + secrets.token_urlsafe(24)
     with transaction(conn):
@@ -151,6 +161,15 @@ def delete_webhook(hook_id: str, conn: Db, _: OwnerKey) -> Response:
     return Response(status_code=204)
 
 
+@router.post("/webhooks/{hook_id}/rotate-secret", summary="Give a webhook a new signing secret (shown once)")
+def rotate_secret(hook_id: str, conn: Db, _: OwnerKey) -> dict[str, Any]:
+    secret = "whsec_" + secrets.token_urlsafe(24)
+    with transaction(conn):
+        if not conn.execute("UPDATE webhooks SET secret = ? WHERE id = ?", (secret, hook_id)).rowcount:
+            raise not_found("Webhook", hook_id)
+    return {"secret": secret}
+
+
 @router.get("/webhooks/{hook_id}/deliveries", summary="Recent deliveries")
 def deliveries(hook_id: str, conn: Db, _: OwnerReadKey) -> dict[str, Any]:
     rows = conn.execute(
@@ -167,6 +186,10 @@ def test_webhook(hook_id: str, conn: Db, _: OwnerKey) -> dict[str, Any]:
     if row is None:
         raise not_found("Webhook", hook_id)
     body = json.dumps({"id": new_id("event"), "event": "ping", "created_at": now(), "data": {}}).encode()
+    try:
+        netguard.check_resolved(row["url"])
+    except netguard.BlockedAddress:
+        return {"ok": False, "message": "It points at a private address, which webhooks can't use."}
     try:
         with httpx.Client(timeout=events.TIMEOUT, transport=events.transport) as client:
             r = client.post(

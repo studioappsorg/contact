@@ -7,6 +7,7 @@ import { useSession } from '../session';
 import { AddTask, TaskRow, tasksChanged } from '../tasks';
 import { DueQueue } from '../sequences';
 import { Loading, PageHeader, useLoad } from '../ui';
+import { GettingStarted } from '../guide';
 
 const GROUPS: Array<[Task['state'], string]> = [
   ['overdue', 'Overdue'], ['today', 'Today'], ['upcoming', 'Coming up'], ['undated', 'No date'],
@@ -38,6 +39,7 @@ export function Today() {
                       <button type="button" class={who === 'all' ? 'is-active' : ''} onClick={() => setWho('all')}>Everyone's</button>
                     </div>
                   )} />
+      <GettingStarted />
       <DueQueue mine={who === 'me'} />
       <section class="card today-add"><AddTask onAdded={reload} pickPerson /></section>
       <Loading result={result}>{() => {

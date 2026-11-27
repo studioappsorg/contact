@@ -42,6 +42,21 @@ def make_key(body: KeyCreate, main: MainDb, who: OwnerKey) -> dict[str, Any]:
     return {"id": key.id, "token": key.token, "name": body.name, "scopes": sorted(scopes)}
 
 
+@router.post("/{key_id}/rotate", summary="Replace an API key with a new one (same name and scopes, shown once)")
+def rotate(key_id: str, main: MainDb, who: OwnerKey) -> dict[str, Any]:
+    assert who.account_id is not None
+    with transaction(main):
+        row = main.execute(
+            "SELECT name, scopes FROM api_keys WHERE id = ? AND account_id = ? AND revoked_at IS NULL",
+            (key_id, who.account_id),
+        ).fetchone()
+        if row is None:
+            raise not_found("API key", key_id)
+        main.execute("UPDATE api_keys SET revoked_at = ? WHERE id = ?", (now(), key_id))
+        key = create_key(main, who.account_id, row["name"], frozenset(row["scopes"].split()))
+    return {"id": key.id, "token": key.token, "name": row["name"], "scopes": row["scopes"].split()}
+
+
 @router.delete("/{key_id}", status_code=204, summary="Revoke an API key")
 def revoke(key_id: str, main: MainDb, who: OwnerKey) -> Response:
     with transaction(main):

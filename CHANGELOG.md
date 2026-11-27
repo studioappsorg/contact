@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.0.0
+
+- One-line installer (`install/install.sh`): on its own address with its own Caddy, or
+  beside the other Studio apps at `studio.<domain>/clients/`, sharing one Caddy in
+  `/opt/studio`. A `clientstudio` command on the server for status, updates, backups,
+  restores, logs, password resets and API keys, and a daily backup kept for two weeks.
+- Backups: owners download a backup of their account, or restore one, in Settings →
+  Backups (what's there is saved on the server first; older backups are brought up to
+  date). `clientstudio backup` and `restore` cover the whole install.
+- Getting started on Today: a checklist (people, email, a sequence, MailStudio, your
+  website) that ticks itself off, and can be hidden.
+- Help: how everything works, in short, with the keyboard shortcuts.
+- Phones: the sections are one row that scrolls sideways; tighter spacing; lists and
+  rows wrap instead of overflowing.
+- Accessibility: every screen passes axe (WCAG 2 A and AA) in light and dark, desktop and
+  phone. Muted text and the dark theme's buttons are a little darker to meet contrast.
+- Settings has a row of section links. Empty lists say what goes there and how to start.
+- Security: a strict Content Security Policy for the app page; webhooks can't call
+  localhost or private networks; API keys can be replaced and webhook secrets renewed in
+  place; `clientstudio reset-password` for someone who's locked out.
+- Faster People lists sorted by newest or recently changed (new indexes), measured with
+  20,000 people: every list and board answers in under 25 ms.
+- Upgrading from every 0.x release is tested.
+
 ## 0.9.0
 
 - MailStudio connection (Settings → Studio apps): do-not-email and withdrawn marketing here

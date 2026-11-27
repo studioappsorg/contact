@@ -391,3 +391,31 @@ def test_website_enquiry(client: TestClient, settings: Settings) -> None:
     )
     note = client.get(f"/api/v1/people/{jane['id']}/timeline?types=external").json()["data"][0]
     assert note["body"] == "Do you deliver to Fremantle?" and note["user_name"] == "Website"
+
+
+def test_webhooks_stay_off_private_networks(client: TestClient, settings: Settings) -> None:
+    csrf = {"X-CSRF-Token": login(client)}
+    for url in (
+        "http://127.0.0.1:8080/x",
+        "http://localhost/x",
+        "http://169.254.169.254/latest",
+        "http://[::1]/x",
+        "http://10.0.0.5/x",
+        "http://printer.local/x",
+    ):
+        r = client.post("/api/v1/webhooks", json={"url": url}, headers=csrf)
+        assert r.status_code == 422 and r.json()["type"].endswith("private-address"), url
+    hook = client.post("/api/v1/webhooks", json={"url": "https://hooks.example/cs"}, headers=csrf).json()
+    old = hook["secret"]
+    new = client.post(f"/api/v1/webhooks/{hook['id']}/rotate-secret", headers=csrf).json()["secret"]
+    assert new.startswith("whsec_") and new != old
+
+
+def test_api_key_rotation(client: TestClient) -> None:
+    csrf = {"X-CSRF-Token": login(client)}
+    key = client.post("/api/v1/api-keys", json={"name": "Website", "scopes": ["read"]}, headers=csrf).json()
+    assert client.get("/api/v1/people", headers={"Authorization": f"Bearer {key['token']}"}).status_code == 200
+    new = client.post(f"/api/v1/api-keys/{key['id']}/rotate", headers=csrf).json()
+    assert new["name"] == "Website" and new["scopes"] == ["read"]
+    assert client.get("/api/v1/people", headers={"Authorization": f"Bearer {key['token']}"}).status_code == 401
+    assert client.get("/api/v1/people", headers={"Authorization": f"Bearer {new['token']}"}).status_code == 200

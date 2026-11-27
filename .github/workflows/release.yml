@@ -64,8 +64,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Installer and checksum
         run: |
-          # The one-line installer arrives in 1.0; before that, releases carry the image only.
-          if [ -f install/install.sh ]; then cp install/install.sh install.sh; else echo '#!/bin/sh' > install.sh; fi
+          cp install/install.sh install.sh
+          bash -n install.sh
           sha256sum install.sh > install.sh.sha256
       - name: Create the GitHub release
         env:
@@ -80,7 +80,7 @@ jobs:
             echo "Install on a fresh Ubuntu or Debian server:"
             echo
             echo '```sh'
-            echo 'curl -fsSL https://clientstudio.getstudioapps.com | sudo bash'
+            echo 'curl -fsSL https://clientstudio.getstudioapps.com/install.sh | sudo bash'
             echo '```'
             echo
             echo "Update an existing install: \`clientstudio update\`"

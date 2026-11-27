@@ -7,7 +7,10 @@ app lives (its base path, "/" or "/clients/"), so it works standalone and beside
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import html
+import re
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
@@ -29,7 +32,23 @@ def _index(settings: Settings) -> Response:
         return HTMLResponse(_NOT_BUILT)
     base = html.escape(settings.base_path, quote=True)
     page = index.read_text(encoding="utf-8").replace("%BASE%", base)
-    return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
+    return HTMLResponse(page, headers={"Cache-Control": "no-cache", "Content-Security-Policy": _policy(page, settings)})
+
+
+_INLINE = re.compile(r"<script>(.*?)</script>", re.S)
+
+
+def _policy(page: str, settings: Settings) -> str:
+    """Only the app's own files run, plus the small start-up script in the page (by its hash):
+    an injected <script> or event handler can't."""
+    hashes = " ".join(
+        "'sha256-" + base64.b64encode(hashlib.sha256(m.encode()).digest()).decode() + "'" for m in _INLINE.findall(page)
+    )
+    return (
+        f"default-src 'self'; script-src 'self' {hashes}; style-src 'self' 'unsafe-inline'; img-src 'self' data:;"
+        f" connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
+        f" frame-ancestors {settings.frame_ancestors}"
+    )
 
 
 @router.get("/{path:path}")

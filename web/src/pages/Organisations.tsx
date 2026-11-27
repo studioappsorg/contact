@@ -44,7 +44,9 @@ export function Organisations() {
       {list.error && <Notice tone="error">{list.error}</Notice>}
       {list.state === 'loading' && <p class="muted">Loading…</p>}
       {list.state === 'ready' && list.items.length === 0 && (
-        <EmptyState title={term || tag ? 'No organisations match' : 'No organisations yet'} />
+        term || tag
+          ? <EmptyState title="No organisations match"><p>Try a different search.</p></EmptyState>
+          : <EmptyState title="No organisations yet"><p>Businesses and groups your people belong to. Add one here, or link a person to one from their page.</p></EmptyState>
       )}
       {list.items.length > 0 && (
         <table class="table">

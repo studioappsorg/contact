@@ -82,7 +82,7 @@ function Board({ mine }: { mine: boolean }) {
     <Loading result={result}>{() => result.state === 'ready' && (
       <>
         {error && <Notice tone="error">{error}</Notice>}
-        <div class="board">
+        <div class="board" tabIndex={0} role="region" aria-label="Deal board">
           {result.data.data.map((column) => (
             <section key={column.id} class={`board__column board__column--${column.kind}${over?.stage === column.id && !over.before ? ' is-over' : ''}`}
                      onDragOver={(e) => { e.preventDefault(); if (over?.stage !== column.id || over.before) setOver({ stage: column.id, before: null }); }}
@@ -133,7 +133,7 @@ function DealList({ mine }: { mine: boolean }) {
           <option value="open">Open</option><option value="won">Won</option><option value="lost">Lost</option><option value="all">All</option>
         </select>
       </div>
-      {list.state === 'ready' && list.items.length === 0 && <EmptyState title="No deals here" />}
+      {list.state === 'ready' && list.items.length === 0 && <EmptyState title={q ? 'No deals match' : 'No deals here'}><p>{q ? 'Try a different search.' : 'Deals you add, open or closed, are listed here.'}</p></EmptyState>}
       {list.items.length > 0 && (
         <table class="table">
           <thead><tr><th>Deal</th><th>With</th><th>Value</th><th>Stage</th><th>Close</th><th>Owner</th></tr></thead>

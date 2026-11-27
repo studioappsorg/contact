@@ -143,6 +143,7 @@ export function WebhooksCard() {
           <span class="small"><code>{h.url}</code> · {h.events.includes('*') ? 'everything' : h.events.join(', ')} · {h.deliveries.sent} sent{h.deliveries.pending ? `, ${h.deliveries.pending} waiting` : ''}{h.deliveries.failed ? `, ${h.deliveries.failed} failed` : ''}</span>
           <span class="row-actions">
             <Button onClick={() => void api<{ message: string }>(`/webhooks/${h.id}/test`, 'POST').then((r) => setMessage(r.message))}>Test</Button>
+            <Button onClick={() => confirm('Give it a new signing secret? Update the receiving app to match.') && void api<{ secret: string }>(`/webhooks/${h.id}/rotate-secret`, 'POST').then((r) => setSecret(r.secret))}>New secret</Button>
             <Button variant="danger" onClick={() => confirm('Remove this webhook?') && void api(`/webhooks/${h.id}`, 'DELETE').then(reload)}>Remove</Button>
           </span>
         </div>

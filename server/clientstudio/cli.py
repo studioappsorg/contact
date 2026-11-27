@@ -32,6 +32,36 @@ def _migrate(_: argparse.Namespace) -> int:
     return 0
 
 
+def _backup(args: argparse.Namespace) -> int:
+    """Everything (logins, accounts, their data) in one archive, while the app keeps running."""
+    from datetime import UTC, datetime
+    from pathlib import Path
+
+    from .backup import install_archive
+
+    settings = Settings.from_env()
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    target = Path(args.path) if args.path else settings.backup_dir / f"clientstudio-install-{stamp}.tar.gz"
+    print(install_archive(settings, target))
+    return 0
+
+
+def _restore(args: argparse.Namespace) -> int:
+    """Replace all data with an install backup. Stop the app first."""
+    from pathlib import Path
+
+    from .backup import BackupProblem, restore_install
+
+    settings = Settings.from_env()
+    try:
+        restore_install(settings, Path(args.path))
+    except (BackupProblem, OSError) as exc:
+        print(f"Couldn't restore: {exc}", file=sys.stderr)
+        return 1
+    print("Restored. Start ClientStudio again; older data is brought up to date as it starts.")
+    return 0
+
+
 def _list_accounts(_: argparse.Namespace) -> int:
     from . import tenancy
 
@@ -75,6 +105,35 @@ def _create_key(args: argparse.Namespace) -> int:
     return 0
 
 
+def _reset_password(args: argparse.Namespace) -> int:
+    """For someone who's locked out: a new random password, and they're logged out everywhere."""
+    import secrets
+
+    from .accounts import end_other_sessions, hash_password
+    from .schemas import normalise_email
+
+    settings = Settings.from_env()
+    migrate(settings)
+    conn = connect(settings.database_path)
+    password = secrets.token_urlsafe(12)
+    try:
+        with transaction(conn):
+            row = conn.execute("SELECT id FROM users WHERE email = ?", (normalise_email(args.email),)).fetchone()
+            if row:
+                conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(password), row["id"]))
+                end_other_sessions(conn, row["id"], None)
+    finally:
+        conn.close()
+    if not row:
+        print("No one logs in with that email address.", file=sys.stderr)
+        return 1
+    print(
+        f"New password for {args.email}:\n\n    {password}\n\n"
+        "They've been logged out everywhere. Ask them to change it."
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="clientstudio", description="ClientStudio: a simple CRM.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -83,7 +142,16 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--port", type=int, default=8090)
     serve.set_defaults(func=_serve)
     sub.add_parser("migrate", help="Bring the databases up to date").set_defaults(func=_migrate)
+    back = sub.add_parser("backup", help="Back up everything to a .tar.gz (the app can keep running)")
+    back.add_argument("path", nargs="?", help="Where to write it (default: the data folder's backups/)")
+    back.set_defaults(func=_backup)
+    rest = sub.add_parser("restore", help="Replace all data with a backup (stop the app first)")
+    rest.add_argument("path")
+    rest.set_defaults(func=_restore)
     sub.add_parser("list-accounts", help="List the accounts on this install").set_defaults(func=_list_accounts)
+    reset = sub.add_parser("reset-password", help="Give someone who's locked out a new password")
+    reset.add_argument("--email", required=True)
+    reset.set_defaults(func=_reset_password)
     key = sub.add_parser("create-api-key", help="Make an API key and print it")
     key.add_argument("--name", required=True)
     key.add_argument("--account", default="")

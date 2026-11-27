@@ -121,7 +121,12 @@ export function People() {
       {list.state === 'ready' && list.items.length === 0 && (
         filtered
           ? <EmptyState title="No one matches"><p>Try a different search or filter.</p></EmptyState>
-          : <EmptyState title="No people yet"><p>Add the first person you deal with.</p></EmptyState>
+          : (
+            <EmptyState title="No people yet">
+              <p>Add the first person you deal with, or bring everyone in from a spreadsheet.</p>
+              <p class="row-actions empty__actions"><Link class="btn btn--primary" href="/people/new">Add person</Link> <Link class="btn" href="/people/import">Import a spreadsheet</Link></p>
+            </EmptyState>
+          )
       )}
       {list.items.length > 0 && (
         <table class="table">
