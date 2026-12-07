@@ -9,13 +9,13 @@ from fastapi import APIRouter, File, Query, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import Field
 
+from .. import search as finding
 from .. import tenancy
 from ..db import now, transaction
 from ..deps import Db, MainDb, ReadKey, WriteKey
 from ..errors import ProblemError, not_found
 from ..ids import new_id
 from ..repositories import exporter, importer, merge, people, rules
-from ..repositories.people import display_of
 from ..schemas import Strict
 
 router = APIRouter(tags=["Import, export and search"])
@@ -112,53 +112,7 @@ def merge_people(body: merge.MergeIn, conn: Db, who: WriteKey) -> dict[str, Any]
 
 @router.get("/search", summary="Search people, organisations, deals and notes at once")
 def search(conn: Db, _: ReadKey, q: Annotated[str, Query(min_length=1, max_length=200)]) -> dict[str, Any]:
-    term = f"%{q.strip().casefold()}%"
-    from ..paging import Page
-
-    found_people = people.list_people(conn, Page(cursor=None, limit=6), q=q)["data"]
-    found_orgs = [
-        {"id": r["id"], "name": r["name"], "website": r["website"]}
-        for r in conn.execute(
-            "SELECT id, name, website FROM organisations WHERE deleted_at IS NULL AND (sort_name LIKE ?"
-            " OR lower(website) LIKE ? OR lower(email) LIKE ?) ORDER BY sort_name LIMIT 6",
-            (term, term, term),
-        )
-    ]
-    found_deals = [
-        {"id": r["id"], "title": r["title"], "status": r["status"]}
-        for r in conn.execute(
-            "SELECT id, title, status FROM deals WHERE deleted_at IS NULL AND lower(title) LIKE ?"
-            " ORDER BY status = 'open' DESC, created_at DESC LIMIT 6",
-            (term,),
-        )
-    ]
-    notes = []
-    for r in conn.execute(
-        "SELECT a.id, a.type, a.subject, a.body, a.occurred_at, a.person_id, a.organisation_id, a.deal_id,"
-        " p.first_name, p.last_name, p.display_name FROM activities a LEFT JOIN people p ON p.id = a.person_id"
-        " WHERE a.deleted_at IS NULL AND a.type IN ('note', 'call', 'meeting', 'email')"
-        " AND (lower(a.subject) LIKE ? OR lower(a.body) LIKE ?) ORDER BY a.occurred_at DESC LIMIT 6",
-        (term, term),
-    ):
-        body = r["body"]
-        at = body.casefold().find(q.strip().casefold())
-        snippet = body[max(0, at - 40) : at + 80] if at >= 0 else body[:120]
-        notes.append(
-            {
-                "id": r["id"],
-                "type": r["type"],
-                "subject": r["subject"],
-                "snippet": snippet.strip(),
-                "occurred_at": r["occurred_at"],
-                "person_id": r["person_id"],
-                "organisation_id": r["organisation_id"],
-                "deal_id": r["deal_id"],
-                "person_name": display_of(r["first_name"] or "", r["last_name"] or "", r["display_name"] or "")
-                if r["person_id"]
-                else None,
-            }
-        )
-    return {"people": found_people, "organisations": found_orgs, "deals": found_deals, "notes": notes}
+    return finding.everything(conn, q)
 
 
 # ---------------------------------------------------------------------------

@@ -80,6 +80,9 @@ MANIFEST: dict[str, Any] = {
     "api_paths": ["/api/v1/"],
     # Contract 2: the shared business settings it uses (design §5; shared.py).
     "uses_settings": ["profile", "regional", "sending", "roles"],
+    # Needs attention, and search everywhere (design §7.3, §7.4; home.py, search.py).
+    "attention": True,
+    "search": True,
     # Figures for StudioHub's Home (design §7).
     "stats": [
         {"id": "people", "label": "People", "format": "number", "link": f"/{SLUG}/people"},
@@ -766,6 +769,64 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
     @router.get("/accounts/{name}/stats", dependencies=signed)
     def account_stats(name: str) -> dict[str, Any]:
         return {"stats": stats(settings, _known_account(settings, name))}
+
+    def asking(claims: dict[str, Any], user: str, account_id: str) -> tuple[str | None, bool] | None:
+        """Who the hub is asking for: their login here (None if they haven't opened Contact yet)
+        and whether they're an owner, as the signed token says. None for someone switched off."""
+        hub_id = str(claims.get("user") or "")
+        if not hub_id or (user and user != hub_id):
+            raise ProblemError(400, "no-user", "Who's asking?", "The token names no person.")
+        main = _main(settings)
+        try:
+            row = main.execute(
+                "SELECT u.id, u.active FROM users u JOIN account_members m ON m.user_id = u.id"
+                " WHERE u.hub_user_id = ? AND m.account_id = ?",
+                (hub_id, account_id),
+            ).fetchone()
+        finally:
+            main.close()
+        if row is not None and not row["active"]:
+            return None
+        return (str(row["id"]) if row else None), claims.get("role") == "owner"
+
+    @router.get("/accounts/{name}/attention")
+    def account_attention(
+        name: str,
+        user: str = "",
+        claims: dict[str, Any] = Depends(hub_call),  # noqa: B008  (a closure: Annotated can't name it)
+    ) -> dict[str, Any]:
+        """What needs this person's attention (home.py)."""
+        from . import home
+
+        account_id = _known_account(settings, name)
+        who = asking(claims, user, account_id)
+        if who is None:
+            return {"items": []}
+        conn = connect(tenancy.place(settings, account_id).database_path)
+        try:
+            return {"items": home.attention(conn, *who, settings.prefix)}
+        finally:
+            conn.close()
+
+    @router.get("/accounts/{name}/search")
+    def account_search(
+        name: str,
+        q: str = "",
+        user: str = "",
+        limit: int = 8,
+        claims: dict[str, Any] = Depends(hub_call),  # noqa: B008  (a closure: Annotated can't name it)
+    ) -> dict[str, Any]:
+        """StudioHub's search everywhere (search.py)."""
+        from . import search
+
+        account_id = _known_account(settings, name)
+        if asking(claims, user, account_id) is None:
+            return {"results": []}
+        conn = connect(tenancy.place(settings, account_id).database_path)
+        try:
+            return {"results": search.for_hub(conn, q[:200], settings.prefix, max(1, min(limit, 20)))}
+        finally:
+            conn.close()
 
     @router.get("/accounts/{name}/settings", dependencies=signed)
     def get_settings(name: str) -> dict[str, Any]:

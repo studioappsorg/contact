@@ -9,6 +9,10 @@
   Contact's own. The account now shows the business's name, not its username. Daily digests are
   sent by the hub. On its own install nothing is locked, and Contact gains the date format and
   role name settings.
+- **Needs attention and search everywhere** (C6). StudioHub's left panel shows your overdue
+  tasks, today's, and sequence emails waiting for you to check; owners also see steps waiting
+  for Campaign and a Campaign connection that isn't working. The hub's Ctrl+K finds people,
+  organisations and deals.
 - Fixed: behind StudioHub nobody could reach their mail account, digest or snippets, because
   the whole "Your login" screen was hidden. They're now under **Your email**.
 

@@ -32,19 +32,22 @@ def _b64(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 
 
-def token(aud: str = "contact", exp_in: int = 120, key: Ed25519PrivateKey = KEY) -> str:
+def token(aud: str = "contact", exp_in: int = 120, key: Ed25519PrivateKey = KEY, **claims: Any) -> str:
     """A token the way StudioHub signs its calls (studiohub/jws.py)."""
     issued = int(time.time())
     parts = [
         _b64(json.dumps(p, separators=(",", ":")).encode())
-        for p in ({"alg": "EdDSA", "typ": "JWT", "kid": KID}, {"aud": aud, "iat": issued, "exp": issued + exp_in})
+        for p in (
+            {"alg": "EdDSA", "typ": "JWT", "kid": KID},
+            {"aud": aud, "iat": issued, "exp": issued + exp_in, **claims},
+        )
     ]
     signing_input = ".".join(parts)
     return f"{signing_input}.{_b64(key.sign(signing_input.encode()))}"
 
 
-def signed() -> dict[str, str]:
-    return {"Authorization": f"Bearer {token()}"}
+def signed(**claims: Any) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token(**claims)}"}
 
 
 def visitor(account: str = "acme") -> dict[str, str]:

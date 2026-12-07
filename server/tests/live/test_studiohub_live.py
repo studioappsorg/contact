@@ -166,6 +166,10 @@ def test_signed_in_through_the_gateway(stack: dict[str, Any]) -> None:
     made = owner.post("/contact/api/v1/people", json=body, headers={"X-CSRF-Token": csrf})
     assert made.status_code == 201, made.text
 
+    # For the hub's left panel, which keeps each app's items for two minutes: made before it asks.
+    task = {"title": "Ring Jane", "due_date": "2020-01-01"}
+    assert owner.post("/contact/api/v1/tasks", json=task, headers={"X-CSRF-Token": csrf}).status_code == 201
+
     # Signing in and people are the hub's.
     refused = owner.post("/contact/api/v1/auth/logout", headers={"X-CSRF-Token": csrf})
     assert refused.status_code == 409
@@ -228,6 +232,17 @@ def test_the_business_name_comes_from_the_hub(stack: dict[str, Any]) -> None:
     _until(arrived, "the hub's business settings never reached Contact")
     refused = owner.patch("/contact/api/v1/accounts/current", json={"name": "Mine"}, headers=change)
     assert refused.status_code == 409, refused.text
+
+
+def test_search_and_needs_attention_in_the_hub(stack: dict[str, Any]) -> None:
+    """The hub's search finds the person made above; its left panel shows an overdue task."""
+    owner, _ = _signed_in(stack["gate"])
+    found = owner.get("/_hub/me/search", params={"q": "Jane Smith"}).json()
+    results = [r for g in found["groups"] if g["app"] == "contact" for r in g["results"]]
+    assert [r["title"] for r in results] == ["Jane Smith"], found
+    assert results[0]["link"].startswith("/contact/people/per_")
+
+    _until(lambda: "1 overdue task" in owner.get("/_hub/me/attention").text, "Contact's items never reached the hub")
 
 
 @pytest.mark.skipif(not os.environ.get("PLAYWRIGHT_CHROMIUM"), reason="needs PLAYWRIGHT_CHROMIUM")
