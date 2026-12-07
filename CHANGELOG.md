@@ -1,6 +1,16 @@
 # Changelog
 
-## 1.0.0
+## 0.1.0
+
+- First release as **Contact** (formerly ClientStudio). Versions restart at 0.1.0: the
+  ClientStudio 0.1–1.0 builds below were never released, and their entries are kept as
+  history.
+- Releases start from the browser: Actions → Release → Run workflow, on `main`, with the
+  version. The release creates its own tag.
+
+## ClientStudio history (never released)
+
+### ClientStudio 1.0.0
 
 - One-line installer (`install/install.sh`): on its own address with its own Caddy, or
   beside the other Studio apps at `studio.<domain>/clients/`, sharing one Caddy in
@@ -24,7 +34,7 @@
   20,000 people: every list and board answers in under 25 ms.
 - Upgrading from every 0.x release is tested.
 
-## 0.9.0
+### ClientStudio 0.9.0
 
 - MailStudio connection (Settings → Studio apps): do-not-email and withdrawn marketing here
   suppress people there; unsubscribes, bounces and spam reports there become do-not-email
@@ -40,7 +50,7 @@
   tags and a stage for new enquiries, and a ready-made form to paste in.
 - Sequence steps that use a MailStudio Series wait until MailStudio has Series.
 
-## 0.8.0
+### ClientStudio 0.8.0
 
 - Personal sequences: steps (email or task) a number of days after the step before or after
   they start, at a time of day in the person's time zone, weekdays only if you like.
@@ -58,7 +68,7 @@
 - The StudioHub badge includes drafts waiting to be sent.
 - Fixed a style clash that left a shadow under person pickers.
 
-## 0.7.0
+### ClientStudio 0.7.0
 
 - One-to-one email from a person's page, from your own address: through your own mail
   server or provider (Gmail, Microsoft 365, Postmark, Mailgun, SMTP2GO, AuthSMTP presets)
@@ -68,7 +78,7 @@
 - Sent emails go on the timeline (and count as contact); failed sends are kept with the
   mail server's reason. Do-not-contact and do-not-email block sending.
 
-## 0.6.0
+### ClientStudio 0.6.0
 
 - Import people from CSV: columns matched automatically (editable), organisations found or
   created, stage, tags, address, consent and custom fields; "check first" dry run; existing
@@ -82,7 +92,7 @@
   or tasks, name, job title, email, phone, address, custom fields) and shared saved filters,
   e.g. "Leads with no contact in 14 days". Sort by longest since contact.
 
-## 0.5.0
+### ClientStudio 0.5.0
 
 - Deals: title, value and currency, person and/or organisation, expected close, owner, notes.
 - Pipeline with editable open stages (each with a likelihood) and fixed Won and Lost;
@@ -93,7 +103,7 @@
   changes logged on the deal, its person and organisation.
 - Deals panels on person and organisation pages.
 
-## 0.4.0
+### ClientStudio 0.4.0
 
 - Tasks: title, notes, due date and optional time (in the account's time zone), priority,
   assignee, linked to a person, organisation or deal; tick off, reopen, reschedule, delete.
@@ -105,7 +115,7 @@
 - Email sending settings (any SMTP service), with a test send.
 - Daily digest email per user (opt-in, chosen hour), only on days with something due.
 
-## 0.3.0
+### ClientStudio 0.3.0
 
 - Activity timeline on people and organisations (an organisation's includes its people's):
   notes, calls (direction, minutes) and meetings, logged from a quick-log bar, back-datable,
@@ -116,7 +126,7 @@
 - The person's notes become "Background"; day-to-day notes go on the timeline.
 - Change history (audit trail) on every record, from 0.1, now covering activities too.
 
-## 0.2.0
+### ClientStudio 0.2.0
 
 - Organisations: details, address, tags, custom fields, owner; people linked with a role.
 - Lifecycle stages (Lead → Prospect → Client → Past client), editable, coloured and ordered;
@@ -126,7 +136,7 @@
 - Consent: do not contact, do not email, marketing consent — each change kept with its source.
 - People list filters: stage, tag, organisation, consent; person page stage switcher.
 
-## 0.1.0
+### ClientStudio 0.1.0
 
 - Project on the MailStudio stack: FastAPI + SQLite, Preact web app, Docker image, CI.
 - First-run setup, login, accounts (one database each), users with Owner/User roles, API keys.
