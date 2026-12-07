@@ -5,19 +5,19 @@
  * only). Each value is checked when read, so a stale or edited value falls back to the
  * default instead of breaking a screen. If cookies are blocked, choices last for the visit.
  *
- * Earlier versions kept these in local storage under "clientstudio:<key>"; a value found
+ * Earlier versions kept these in local storage under "contact:<key>"; a value found
  * there is moved into its cookie the first time it's read.
  */
 
 import { useEffect, useState } from 'preact/hooks';
 
 const COOKIE_PREFIX = 'cs_pref_';
-const OLD_PREFIX = 'clientstudio:';
+const OLD_PREFIX = 'contact:';
 const MAX_AGE = 60 * 60 * 24 * 365;
-const CHANGED = 'clientstudio:pref-changed';
+const CHANGED = 'contact:pref-changed';
 
 /** Other tabs hear about changes here (cookies have no change event of their own). */
-const channel: BroadcastChannel | null = typeof BroadcastChannel === 'function' ? new BroadcastChannel('clientstudio-prefs') : null;
+const channel: BroadcastChannel | null = typeof BroadcastChannel === 'function' ? new BroadcastChannel('contact-prefs') : null;
 
 /** Choices made while cookies are blocked, so they still last for the visit. */
 const memory = new Map<string, string>();

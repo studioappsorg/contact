@@ -89,7 +89,7 @@ function OrganisationView({ org, reload }: { org: Organisation; reload: () => vo
     work().then(reload).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
   const remove = () => {
-    if (!confirm(`Delete ${org.name}? Its people stay in ClientStudio.`)) return;
+    if (!confirm(`Delete ${org.name}? Its people stay in Contact.`)) return;
     act(async () => { await api(`/organisations/${org.id}`, 'DELETE'); navigate('/organisations'); });
   };
   return (
@@ -152,7 +152,7 @@ function OrganisationView({ org, reload }: { org: Organisation; reload: () => vo
           <Timeline path={`/organisations/${org.id}/timeline`} links={{ organisation_id: org.id }} showPerson refreshKey={org.updated_at + org.people.length} />
           <History id={org.id} path={`/organisations/${org.id}/history`} />
           <div class="danger-zone">
-            <div><strong>Delete this organisation</strong><p class="muted small">Its people stay in ClientStudio.</p></div>
+            <div><strong>Delete this organisation</strong><p class="muted small">Its people stay in Contact.</p></div>
             <Button variant="danger" onClick={remove}>Delete</Button>
           </div>
         </div>

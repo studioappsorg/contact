@@ -1,5 +1,5 @@
 /**
- * The first-run checklist on Today: the few things that make ClientStudio useful, ticked off
+ * The first-run checklist on Today: the few things that make Contact useful, ticked off
  * as they're done. It goes away once everything is done, or when you hide it.
  */
 
@@ -15,7 +15,7 @@ const TEXT: Record<string, { label: string; href: string; owners?: boolean; why:
   people: { label: 'Add your people', href: '/people', why: 'Add them one by one, or import a spreadsheet.' },
   email: { label: 'Set up your email', href: '/account', why: 'So you can email people from their page, and sequences can send.' },
   sequence: { label: 'Plan your follow-ups', href: '/sequences', why: 'A sequence of emails and tasks from first contact.' },
-  mailstudio: { label: 'Connect MailStudio', href: '/settings', owners: true, why: 'Unsubscribes stay in step, and tags fill your lists.' },
+  campaign: { label: 'Connect Campaign', href: '/settings', owners: true, why: 'Unsubscribes stay in step, and tags fill your lists.' },
   website: { label: 'Connect your website', href: '/settings', owners: true, why: 'Enquiries arrive as new people.' },
 };
 

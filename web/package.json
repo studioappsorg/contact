@@ -1,10 +1,10 @@
 {
-  "name": "clientstudio-web",
+  "name": "contact-web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "ClientStudio web app",
+  "description": "Contact web app",
   "scripts": {
     "dev": "node scripts/build.mjs --watch",
     "build": "node scripts/build.mjs",

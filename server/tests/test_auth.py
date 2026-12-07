@@ -7,7 +7,7 @@ from .conftest import login
 
 def test_health(client: TestClient) -> None:
     body = client.get("/api/v1/health").json()
-    assert body["status"] == "ok" and body["app"] == "clientstudio"
+    assert body["status"] == "ok" and body["app"] == "contact"
 
 
 def test_setup_then_login_and_logout(client: TestClient) -> None:
@@ -86,7 +86,7 @@ def test_security_headers_and_web_app(client: TestClient) -> None:
 def test_getting_started(client: TestClient) -> None:
     csrf = {"X-CSRF-Token": login(client)}
     steps = {s["key"]: s["done"] for s in client.get("/api/v1/getting-started").json()["steps"]}
-    assert steps == {"people": False, "email": False, "sequence": False, "mailstudio": False, "website": False}
+    assert steps == {"people": False, "email": False, "sequence": False, "campaign": False, "website": False}
     client.post("/api/v1/people", json={"first_name": "Ann"}, headers=csrf)
     client.put("/api/v1/settings/website", json={"allowed_origins": ["https://acme.example"]}, headers=csrf)
     steps = {s["key"]: s["done"] for s in client.get("/api/v1/getting-started").json()["steps"]}

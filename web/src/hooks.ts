@@ -9,7 +9,7 @@ import { currentPath, onRouteChange } from './router';
 export function useTitle(title: string | null | undefined): void {
   useEffect(() => {
     if (!title) return;
-    document.title = `${title} · ClientStudio`;
+    document.title = `${title} · Contact`;
     StudioBridge.setTitle(title);
   }, [title]);
 }

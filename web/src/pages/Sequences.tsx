@@ -133,7 +133,7 @@ function StepCard({ seq, step, index, count, act }: {
           </>
         )}
         {step.type === 'task' && <strong>✓ Task: {step.task_title}</strong>}
-        {(step.type === 'series_add' || step.type === 'series_wait') && <strong>{step.type === 'series_add' ? 'Add to MailStudio series' : 'Wait until MailStudio series finishes'}</strong>}
+        {(step.type === 'series_add' || step.type === 'series_wait') && <strong>{step.type === 'series_add' ? 'Add to Campaign series' : 'Wait until Campaign series finishes'}</strong>}
       </div>
       <span class="row-actions">
         <button type="button" class="icon-btn" disabled={index === 0} aria-label="Move up" onClick={() => act(() => api(`/sequences/${seq.id}/steps/${step.id}/move`, 'POST', { position: index - 1 }))}>↑</button>
@@ -158,7 +158,7 @@ function StepForm({ initial, first, onSave, onCancel }: {
       {error && <Notice tone="error">{error}</Notice>}
       <div class="form-grid">
         <Select label="What happens" value={v.type} onValue={(type) => set({ type: type as StepType })}
-                options={[['email', 'An email'], ['task', 'A task (e.g. call them)'], ['series_add', 'Add to a MailStudio series'], ['series_wait', 'Wait for a MailStudio series to finish']]} />
+                options={[['email', 'An email'], ['task', 'A task (e.g. call them)'], ['series_add', 'Add to a Campaign series'], ['series_wait', 'Wait for a Campaign series to finish']]} />
         <Field label="Days later" type="number" value={v.delay_days} onValue={(delay_days) => set({ delay_days })} hint="0 for straight away." />
         {!first && (
           <Select label="Counted from" value={v.delay_basis} onValue={(b) => set({ delay_basis: b as SequenceStep['delay_basis'] })}
@@ -177,8 +177,8 @@ function StepForm({ initial, first, onSave, onCancel }: {
       )}
       {v.type === 'task' && <Field label="Task" value={v.task_title} onValue={(task_title) => set({ task_title })} required placeholder="Call {{first_name}}" />}
       {(v.type === 'series_add' || v.type === 'series_wait') && (
-        <Field label="MailStudio series" value={v.series_id} onValue={(series_id) => set({ series_id })} required
-               hint="Works once ClientStudio is connected to MailStudio (Settings → Studio apps)." />
+        <Field label="Campaign series" value={v.series_id} onValue={(series_id) => set({ series_id })} required
+               hint="Works once Contact is connected to Campaign (Settings → Studio apps)." />
       )}
       <div class="actions"><Button type="submit" variant="primary" busy={busy}>Save step</Button><Button onClick={onCancel}>Cancel</Button></div>
     </form>

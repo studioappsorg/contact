@@ -25,7 +25,7 @@ export function SettingsPage() {
   const stages = useStages();
   return (
     <>
-      <PageHeader title="Settings" intro="How ClientStudio works for this account." />
+      <PageHeader title="Settings" intro="How Contact works for this account." />
       <nav class="jump" aria-label="Settings sections">
         {SECTIONS.map(([id, label]) => (
           <button key={id} type="button" class="chip" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })}>{label}</button>

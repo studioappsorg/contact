@@ -1,38 +1,38 @@
 #!/usr/bin/env bash
-# ClientStudio installer: https://clientstudio.getstudioapps.com
+# Contact installer: https://contact.getstudioapps.com
 #
-#   curl -fsSL https://clientstudio.getstudioapps.com/install.sh | sudo bash
+#   curl -fsSL https://contact.getstudioapps.com/install.sh | sudo bash
 #
 # Two ways to run it:
 #   - on its own address (clients.yourbusiness.com), with its own Caddy; or
-#   - beside the other Studio apps on one address (studio.yourbusiness.com/clients/), sharing
+#   - beside the other Studio apps on one address (studio.yourbusiness.com/contact/), sharing
 #     one Caddy in /opt/studio, so StudioHub can show it in a tab. Chosen with --shared, or
 #     automatically when /opt/studio is already there.
 #
 # On a fresh Ubuntu or Debian server, this:
 #   1. installs Docker (if it isn't there),
 #   2. checks your domain points at this server,
-#   3. sets up ClientStudio with Caddy, which gets and renews the HTTPS certificate,
-#   4. adds a `clientstudio` command for updates, backups and logs, and a daily backup.
+#   3. sets up Contact with Caddy, which gets and renews the HTTPS certificate,
+#   4. adds a `contact` command for updates, backups and logs, and a daily backup.
 #
 # Running it again is safe: it keeps your data and settings and updates the setup.
 #
 # Options (all optional; you're asked for anything missing):
-#   --domain clients.example.com   the address ClientStudio will live at
+#   --domain contact.example.com   the address Contact will live at
 #   --email you@example.com     for certificate expiry notices from Let's Encrypt
-#   --dir /opt/clientstudio       where it's installed
-#   --image IMAGE               the ClientStudio container image to run
+#   --dir /opt/contact       where it's installed
+#   --image IMAGE               the Contact container image to run
 #   --yes                       don't ask questions (needs --domain)
 #   --skip-dns-check            don't check the domain points here
 #   --dry-run                   write the files, but don't install or start anything
-#   --shared                    live at <studio address>/clients/ beside the other Studio apps
+#   --shared                    live at <studio address>/contact/ beside the other Studio apps
 #   --standalone                its own address and Caddy, even if /opt/studio is there
 #   --studio-dir /opt/studio    where the shared Caddy lives
 
 # Plain `sh` (dash on Ubuntu) can't run this script. Say so before it trips over Bash syntax.
 if [ -z "${BASH_VERSION:-}" ]; then
-  echo "ClientStudio's installer needs bash. Run it like this:" >&2
-  echo "  curl -fsSL https://clientstudio.getstudioapps.com/install.sh | sudo bash" >&2
+  echo "Contact's installer needs bash. Run it like this:" >&2
+  echo "  curl -fsSL https://contact.getstudioapps.com/install.sh | sudo bash" >&2
   exit 1
 fi
 
@@ -41,10 +41,10 @@ set -Eeuo pipefail
 trap 'printf "\nError: the installer stopped unexpectedly (line %s). Please report this, with the output above.\n" "$LINENO" >&2' ERR
 
 # The major version (`:1`), so a future 2.0 with breaking changes never arrives through
-# `clientstudio update` by surprise.
-DEFAULT_IMAGE="ghcr.io/gmelh/clientstudio:1"
-DEFAULT_DIR="/opt/clientstudio"
-APP_UID=10001  # the container's clientstudio user
+# `contact update` by surprise.
+DEFAULT_IMAGE="ghcr.io/gmelh/contact:1"
+DEFAULT_DIR="/opt/contact"
+APP_UID=10001  # the container's contact user
 
 # Everything runs from main(), at the very end, so a half-downloaded script does nothing.
 
@@ -105,10 +105,10 @@ load_existing() {
     local key value
     while IFS='=' read -r key value; do
       case $key in
-        CLIENTSTUDIO_DOMAIN) [ -n "$DOMAIN" ] || DOMAIN=$value ;;
+        CONTACT_DOMAIN) [ -n "$DOMAIN" ] || DOMAIN=$value ;;
         ACME_EMAIL) [ -n "$ACME_EMAIL" ] || ACME_EMAIL=$value ;;
-        CLIENTSTUDIO_IMAGE) [ -n "$IMAGE" ] || IMAGE=$value ;;
-        CLIENTSTUDIO_BASE_PATH) if [ -z "$SHARED" ]; then if [ "$value" = "/clients/" ]; then SHARED=1; else SHARED=0; fi; fi ;;
+        CONTACT_IMAGE) [ -n "$IMAGE" ] || IMAGE=$value ;;
+        CONTACT_BASE_PATH) if [ -z "$SHARED" ]; then if [ "$value" = "/contact/" ]; then SHARED=1; else SHARED=0; fi; fi ;;
       esac
     done < "$DIR/.env"
     EXISTING=1
@@ -120,7 +120,7 @@ load_existing() {
     if [ -f "$STUDIO_DIR/Caddyfile" ]; then SHARED=1; else SHARED=0; fi
   fi
   if [ "$SHARED" -eq 1 ]; then
-    BASE_PATH=/clients/
+    BASE_PATH=/contact/
     if [ -z "$DOMAIN" ] && [ -f "$STUDIO_DIR/.env" ]; then DOMAIN=$(sed -n 's/^STUDIO_DOMAIN=//p' "$STUDIO_DIR/.env"); fi
     if [ -z "$ACME_EMAIL" ] && [ -f "$STUDIO_DIR/.env" ]; then ACME_EMAIL=$(sed -n 's/^ACME_EMAIL=//p' "$STUDIO_DIR/.env"); fi
   else
@@ -130,9 +130,9 @@ load_existing() {
 
 check_system() {
   step "Checking this server"
-  [ "$(uname -s)" = "Linux" ] || die "ClientStudio installs on Linux servers."
+  [ "$(uname -s)" = "Linux" ] || die "Contact installs on Linux servers."
   if [ "$DRY_RUN" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
-    die "Run it as root: curl -fsSL https://clientstudio.getstudioapps.com/install.sh | sudo bash"
+    die "Run it as root: curl -fsSL https://contact.getstudioapps.com/install.sh | sudo bash"
   fi
   case $(uname -m) in
     x86_64|amd64|aarch64|arm64) ;;
@@ -159,8 +159,8 @@ check_internet() {
   local problem=""
   if command -v ip >/dev/null 2>&1 && ! ip -4 route show default 2>/dev/null | grep -q .; then
     problem="This server has no public IPv4 address (it has no IPv4 route to the internet).
-ClientStudio needs one: your domain's A record points to it, and it's how the server downloads
-Docker and ClientStudio. In your hosting provider's dashboard, make sure the server has a public
+Contact needs one: your domain's A record points to it, and it's how the server downloads
+Docker and Contact. In your hosting provider's dashboard, make sure the server has a public
 IPv4 address (some providers offer IPv6-only or private-network-only servers). Then restart the
 server and run the installer again."
   elif command -v curl >/dev/null 2>&1 && ! curl -4 -fsS --max-time 15 -o /dev/null https://get.docker.com 2>/dev/null; then
@@ -174,13 +174,13 @@ connections must be allowed), then run the installer again."
 }
 
 choose_domain() {
-  step "Your ClientStudio address"
+  step "Your Contact address"
   if [ -z "$DOMAIN" ]; then
     if [ "$YES" -eq 1 ] || ! has_tty; then die "Give the address with --domain, e.g. --domain clients.yourbusiness.com"; fi
     if [ "$SHARED" -eq 1 ]; then
-      say "The Studio apps share one address, like ${bold}studio.yourbusiness.com${reset}; ClientStudio is at /clients/."
+      say "The Studio apps share one address, like ${bold}studio.yourbusiness.com${reset}; Contact is at /contact/."
     else
-      say "ClientStudio needs its own address, like ${bold}clients.yourbusiness.com${reset}."
+      say "Contact needs its own address, like ${bold}clients.yourbusiness.com${reset}."
     fi
     say "In your domain's DNS settings, add an ${bold}A record${reset} for it pointing to this server's IP address."
     while :; do
@@ -212,8 +212,8 @@ install_docker() {
   if [ "$DRY_RUN" -eq 1 ]; then say "${dim}(dry run: would install Docker from get.docker.com)${reset}"; return; fi
   command -v curl >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq curl; }
   say "Installing Docker (a minute or two)..."
-  curl -fsSL https://get.docker.com | sh >/tmp/clientstudio-docker-install.log 2>&1 \
-    || die "Installing Docker failed. Details: /tmp/clientstudio-docker-install.log"
+  curl -fsSL https://get.docker.com | sh >/tmp/contact-docker-install.log 2>&1 \
+    || die "Installing Docker failed. Details: /tmp/contact-docker-install.log"
   systemctl enable --now docker >/dev/null 2>&1 || true
   docker compose version >/dev/null 2>&1 || die "Docker installed, but 'docker compose' isn't available."
   ok "Docker installed"
@@ -271,30 +271,30 @@ open_firewall() {
 
 write_env() {
   cat > "$DIR/.env" <<EOF
-# ClientStudio settings, read by docker compose. Edit, then run: clientstudio restart
-CLIENTSTUDIO_DOMAIN=$DOMAIN
+# Contact settings, read by docker compose. Edit, then run: contact restart
+CONTACT_DOMAIN=$DOMAIN
 ACME_EMAIL=$ACME_EMAIL
-CLIENTSTUDIO_IMAGE=$IMAGE
-CLIENTSTUDIO_BASE_PATH=$BASE_PATH
+CONTACT_IMAGE=$IMAGE
+CONTACT_BASE_PATH=$BASE_PATH
 EOF
   chmod 600 "$DIR/.env"
 }
 
 write_compose() {
   cat > "$DIR/compose.yml" <<'EOF'
-# Written by the ClientStudio installer; re-running it replaces this file.
+# Written by the Contact installer; re-running it replaces this file.
 # Your settings are in .env; your data is in ./data.
-name: clientstudio
+name: contact
 
 services:
   app:
-    image: ${CLIENTSTUDIO_IMAGE}
+    image: ${CONTACT_IMAGE}
     restart: unless-stopped
     environment:
-      CLIENTSTUDIO_BASE_URL: https://${CLIENTSTUDIO_DOMAIN}
-      CLIENTSTUDIO_BASE_PATH: ${CLIENTSTUDIO_BASE_PATH:-/}
+      CONTACT_BASE_URL: https://${CONTACT_DOMAIN}
+      CONTACT_BASE_PATH: ${CONTACT_BASE_PATH:-/}
       # Only Caddy can reach the app, so its forwarded client addresses are trusted.
-      CLIENTSTUDIO_TRUSTED_PROXIES: "*"
+      CONTACT_TRUSTED_PROXIES: "*"
     volumes:
       - ./data:/data
     logging:
@@ -312,7 +312,7 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      CLIENTSTUDIO_DOMAIN: ${CLIENTSTUDIO_DOMAIN}
+      CONTACT_DOMAIN: ${CONTACT_DOMAIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -330,16 +330,16 @@ EOF
 
 write_caddyfile() {
   {
-    printf '# Written by the ClientStudio installer. Caddy gets and renews the HTTPS certificate.\n'
+    printf '# Written by the Contact installer. Caddy gets and renews the HTTPS certificate.\n'
     if [ -n "$ACME_EMAIL" ]; then printf '{\n\temail %s\n}\n\n' "$ACME_EMAIL"; fi
     cat <<'EOF'
-{$CLIENTSTUDIO_DOMAIN} {
+{$CONTACT_DOMAIN} {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
 	request_body {
 		max_size 2GB
 	}
-	reverse_proxy app:8090
+	reverse_proxy app:8080
 }
 EOF
   } > "$DIR/Caddyfile"
@@ -350,23 +350,23 @@ EOF
 # app installed creates it; the others reuse it (and never rewrite another app's route).
 write_shared_compose() {
   cat > "$DIR/compose.yml" <<'EOF'
-# Written by the ClientStudio installer; re-running it replaces this file.
+# Written by the Contact installer; re-running it replaces this file.
 # Your settings are in .env; your data is in ./data. Caddy is shared: see /opt/studio.
-name: clientstudio
+name: contact
 
 services:
   app:
-    image: ${CLIENTSTUDIO_IMAGE}
+    image: ${CONTACT_IMAGE}
     restart: unless-stopped
     environment:
-      CLIENTSTUDIO_BASE_URL: https://${CLIENTSTUDIO_DOMAIN}
-      CLIENTSTUDIO_BASE_PATH: /clients/
-      CLIENTSTUDIO_TRUSTED_PROXIES: "*"
+      CONTACT_BASE_URL: https://${CONTACT_DOMAIN}
+      CONTACT_BASE_PATH: /contact/
+      CONTACT_TRUSTED_PROXIES: "*"
     volumes:
       - ./data:/data
     networks:
       studio:
-        aliases: [clientstudio]
+        aliases: [contact]
     logging:
       driver: local
       options:
@@ -437,14 +437,14 @@ volumes:
 EOF
     ok "Set up the shared Caddy in $STUDIO_DIR"
   fi
-  cat > "$STUDIO_DIR/apps/clientstudio.caddy" <<'EOF'
-# ClientStudio (written by its installer)
-redir /clients /clients/
-handle /clients/* {
+  cat > "$STUDIO_DIR/apps/contact.caddy" <<'EOF'
+# Contact (written by its installer)
+redir /contact /contact/
+handle /contact/* {
 	request_body {
 		max_size 2GB
 	}
-	reverse_proxy clientstudio:8090
+	reverse_proxy contact:8080
 }
 EOF
 }
@@ -467,34 +467,34 @@ write_files() {
 }
 
 install_command() {
-  local bin=/usr/local/bin/clientstudio cron=/etc/cron.daily/clientstudio-backup
-  if [ "$DRY_RUN" -eq 1 ]; then bin="$DIR/clientstudio"; cron="$DIR/clientstudio-backup.cron"; fi
+  local bin=/usr/local/bin/contact cron=/etc/cron.daily/contact-backup
+  if [ "$DRY_RUN" -eq 1 ]; then bin="$DIR/contact"; cron="$DIR/contact-backup.cron"; fi
   write_ctl > "$bin"
   chmod 755 "$bin"
-  printf '#!/bin/sh\n# Daily ClientStudio backup, keeping two weeks.\n%s backup --keep 14 --quiet\n' "$bin" > "$cron"
+  printf '#!/bin/sh\n# Daily Contact backup, keeping two weeks.\n%s backup --keep 14 --quiet\n' "$bin" > "$cron"
   chmod 755 "$cron"
-  ok "Added the 'clientstudio' command and a daily backup"
+  ok "Added the 'contact' command and a daily backup"
 }
 
-# The `clientstudio` command installed on the server.
+# The `contact` command installed on the server.
 write_ctl() {
-  printf '#!/usr/bin/env bash\nCLIENTSTUDIO_DIR=%q\n' "$DIR"
+  printf '#!/usr/bin/env bash\nCONTACT_DIR=%q\n' "$DIR"
   cat <<'EOF'
-# Manage ClientStudio. Installed by the ClientStudio installer.
+# Manage Contact. Installed by the Contact installer.
 set -euo pipefail
-cd "$CLIENTSTUDIO_DIR"
-compose() { docker compose --project-directory "$CLIENTSTUDIO_DIR" "$@"; }
-domain() { sed -n 's/^CLIENTSTUDIO_DOMAIN=//p' .env; }
-base() { local b; b=$(sed -n 's/^CLIENTSTUDIO_BASE_PATH=//p' .env); printf '%s' "${b:-/}"; }
+cd "$CONTACT_DIR"
+compose() { docker compose --project-directory "$CONTACT_DIR" "$@"; }
+domain() { sed -n 's/^CONTACT_DOMAIN=//p' .env; }
+base() { local b; b=$(sed -n 's/^CONTACT_BASE_PATH=//p' .env); printf '%s' "${b:-/}"; }
 
 usage() {
   cat <<USAGE
-Usage: clientstudio COMMAND
+Usage: contact COMMAND
 
   status                     Is it running? Shows the address and version.
   logs [app|caddy]           Follow the logs (Ctrl+C to stop).
   update                     Get the latest version and restart. Your data is backed up first.
-  backup [--keep N]          Back up everything (every account) to $CLIENTSTUDIO_DIR/backups.
+  backup [--keep N]          Back up everything (every account) to $CONTACT_DIR/backups.
                              (Owners can also download one account's backup in Settings.)
   restore FILE               Replace everything with a backup (asks first).
   restart | stop | start
@@ -512,21 +512,21 @@ backup() {
     case $1 in --keep) keep=$2; shift 2 ;; --quiet) quiet=1; shift ;; *) shift ;; esac
   done
   stamp=$(date +%Y-%m-%d-%H%M%S)
-  file="clientstudio-$stamp.tar.gz"
+  file="contact-$stamp.tar.gz"
   # The app writes one archive of everything (logins and every account).
-  compose exec -T app clientstudio backup "/data/backups/$file" >/dev/null
+  compose exec -T app contact backup "/data/backups/$file" >/dev/null
   mv "data/backups/$file" "backups/$file"
   chmod 600 "backups/$file"
   if [ "$keep" -gt 0 ]; then
-    find backups -maxdepth 1 -name 'clientstudio-*.tar.gz' | sort -r | tail -n +"$((keep + 1))" | xargs -r rm -f
+    find backups -maxdepth 1 -name 'contact-*.tar.gz' | sort -r | tail -n +"$((keep + 1))" | xargs -r rm -f
   fi
-  [ "$quiet" -eq 1 ] || echo "Backed up to $CLIENTSTUDIO_DIR/backups/$file"
+  [ "$quiet" -eq 1 ] || echo "Backed up to $CONTACT_DIR/backups/$file"
 }
 
 restore() {
   local file=${1:-} answer name
-  [ -f "$file" ] || { echo "Usage: clientstudio restore backups/clientstudio-....tar.gz" >&2; exit 1; }
-  printf 'This replaces ALL current ClientStudio data (every account) with %s. A backup of the current data is made first.\nType "restore" to continue: ' "$file"
+  [ -f "$file" ] || { echo "Usage: contact restore backups/contact-....tar.gz" >&2; exit 1; }
+  printf 'This replaces ALL current Contact data (every account) with %s. A backup of the current data is made first.\nType "restore" to continue: ' "$file"
   read -r answer
   [ "$answer" = "restore" ] || { echo "Cancelled."; exit 1; }
   backup
@@ -534,7 +534,7 @@ restore() {
   cp "$file" "data/backups/restore-$name"
   chown 10001:10001 "data/backups/restore-$name"
   compose stop app
-  compose run --rm --no-deps app clientstudio restore "/data/backups/restore-$name"
+  compose run --rm --no-deps app contact restore "/data/backups/restore-$name"
   rm -f "data/backups/restore-$name"
   chown -R 10001:10001 data
   compose start app
@@ -560,12 +560,12 @@ case ${1:-help} in
   restart) compose restart ;;
   stop) compose stop ;;
   start) compose up -d ;;
-  reset-password) compose exec -T app clientstudio reset-password --email "${2:?Usage: clientstudio reset-password EMAIL}" ;;
+  reset-password) compose exec -T app contact reset-password --email "${2:?Usage: contact reset-password EMAIL}" ;;
   create-api-key)
-    compose exec -T app clientstudio create-api-key --name "${2:?Usage: clientstudio create-api-key NAME [ACCOUNT]}" \
+    compose exec -T app contact create-api-key --name "${2:?Usage: contact create-api-key NAME [ACCOUNT]}" \
       --scopes "read write" ${3:+--account "$3"} ;;
-  accounts) compose exec -T app clientstudio list-accounts ;;
-  version) compose exec -T app python -c "import clientstudio; print(clientstudio.__version__)" ;;
+  accounts) compose exec -T app contact list-accounts ;;
+  version) compose exec -T app python -c "import studioapps.contact; print(contact.__version__)" ;;
   help|--help|-h) usage ;;
   *) usage; exit 1 ;;
 esac
@@ -575,7 +575,7 @@ EOF
 # ---------------------------------------------------------------------------
 
 start() {
-  step "Starting ClientStudio"
+  step "Starting Contact"
   if [ "$DRY_RUN" -eq 1 ]; then say "${dim}(dry run: would run docker compose pull and up)${reset}"; return; fi
   if [ "$SHARED" -eq 1 ]; then
     (cd "$STUDIO_DIR" && docker compose up -d --remove-orphans) \
@@ -597,17 +597,17 @@ start() {
     sleep 3
     [ $((i % 10)) -eq 0 ] && say "${dim}still waiting...${reset}"
   done
-  warn "ClientStudio started, but https://$DOMAIN${BASE_PATH} isn't answering yet."
+  warn "Contact started, but https://$DOMAIN${BASE_PATH} isn't answering yet."
   say "Check the domain's A record, and that ports 80 and 443 are open in your provider's firewall."
   if [ "$SHARED" -eq 1 ]; then
     say "Then see what Caddy says: cd $STUDIO_DIR && docker compose logs caddy"
   else
-    say "Then see what Caddy says: clientstudio logs caddy"
+    say "Then see what Caddy says: contact logs caddy"
   fi
 }
 
 finish() {
-  printf '\n%sClientStudio is installed.%s\n\n' "$bold" "$reset"
+  printf '\n%sContact is installed.%s\n\n' "$bold" "$reset"
   DOMAIN="$DOMAIN${BASE_PATH%/}"
   if [ "$EXISTING" -eq 1 ]; then
     say "  Open ${bold}https://$DOMAIN${reset} and log in as usual."
@@ -616,7 +616,7 @@ finish() {
     say "  the first person to open it becomes the owner."
   fi
   say ""
-  say "  Useful commands:  clientstudio status | logs | update | backup"
+  say "  Useful commands:  contact status | logs | update | backup"
   say "  Your data:        $DIR/data   (backed up daily to $DIR/backups)"
   say ""
 }
@@ -624,7 +624,7 @@ finish() {
 main() {
   parse_args "$@"
   load_existing
-  printf '%sClientStudio installer%s\n' "$bold" "$reset"
+  printf '%sContact installer%s\n' "$bold" "$reset"
   check_system
   check_internet
   choose_domain

@@ -9,11 +9,11 @@ from unittest import mock
 import pytest
 from fastapi.testclient import TestClient
 
-from clientstudio import tenancy
-from clientstudio.app import create_app
-from clientstudio.auth import create_key, parse_scopes
-from clientstudio.config import Place, Settings
-from clientstudio.db import connect, transaction
+from studioapps.contact import tenancy
+from studioapps.contact.app import create_app
+from studioapps.contact.auth import create_key, parse_scopes
+from studioapps.contact.config import Place, Settings
+from studioapps.contact.db import connect, transaction
 
 
 @pytest.fixture

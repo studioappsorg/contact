@@ -6,9 +6,9 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from clientstudio import digest
-from clientstudio.config import Settings
-from clientstudio.db import connect
+from studioapps.contact import digest
+from studioapps.contact.config import Settings
+from studioapps.contact.db import connect
 
 from .conftest import login
 

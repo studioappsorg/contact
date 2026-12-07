@@ -65,7 +65,7 @@ function Draft({ item, onDone }: { item: QueueItem; onDone: () => void }) {
 
 const STEP_STATUS: Record<string, string> = {
   scheduled: 'planned', due: 'waiting for you', sent: 'sent', done: 'done', skipped: 'skipped', failed: 'failed',
-  cancelled: 'cancelled', waiting: 'waiting on MailStudio',
+  cancelled: 'cancelled', waiting: 'waiting on Campaign',
 };
 
 /** A person's sequences: where they're up to, what's next, and adding them to one. */

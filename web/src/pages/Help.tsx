@@ -1,4 +1,4 @@
-/** Help: how ClientStudio works, in short. */
+/** Help: how Contact works, in short. */
 
 import { useTitle } from '../hooks';
 import { Link } from '../router';
@@ -16,7 +16,7 @@ const TOPICS: Array<[string, string, preact.ComponentChildren]> = [
   </>],
   ['help-consent', 'Contact permissions', <>
     <p><strong>Do not contact</strong> means nothing goes to them. <strong>Do not email</strong> stops email only. <strong>Marketing email</strong> records whether they agreed to news and offers, and when.</p>
-    <p>ClientStudio is where these live for all the Studio apps. An unsubscribe or bounce in MailStudio turns into “Do not email” here, and “no” always wins.</p>
+    <p>Contact is where these live for all the Studio apps. An unsubscribe or bounce in Campaign turns into “Do not email” here, and “no” always wins.</p>
   </>],
   ['help-deals', 'Deals', <>
     <p>Work you're trying to win, with a value and a stage. Drag deals across the board, or use the list. Mark them Won or Lost (with a reason) when they close.</p>
@@ -29,8 +29,8 @@ const TOPICS: Array<[string, string, preact.ComponentChildren]> = [
     <p>Email goes from your own address. Set it up under <Link href="/account">your login</Link>: your mail server (SMTP) to send, and your mailbox (IMAP) so replies show on the timeline and stop sequences.</p>
   </>],
   ['help-apps', 'The other Studio apps', <>
-    <p>ClientStudio keeps everyone's contacts. MailStudio, LedgerStudio, FormStudio and BookingStudio tell it what happens (a quote, a booking, a form filled in), and it shows on the person's timeline. Set this up in Settings → Studio apps.</p>
-    <p>Link a tag or saved filter to a MailStudio list, and everyone in it who agreed to marketing is kept on that list.</p>
+    <p>Contact holds the people for all the Studio apps. Campaign, Ledger, Forms and Timekeeper tell it what happens (a quote, a booking, a form filled in), and it shows on the person's timeline. Set this up in Settings → Studio apps.</p>
+    <p>Link a tag or saved filter to a Campaign list, and everyone in it who agreed to marketing is kept on that list.</p>
   </>],
   ['help-backups', 'Backups', <>
     <p>Download a backup of the account from Settings → Backups, and keep it somewhere safe. Restoring one puts everything back as it was; what was there is saved on the server first.</p>
@@ -48,7 +48,7 @@ export function Help() {
   useTitle('Help');
   return (
     <>
-      <PageHeader title="Help" intro="How ClientStudio works, in short." />
+      <PageHeader title="Help" intro="How Contact works, in short." />
       <nav class="jump" aria-label="Help topics">
         {TOPICS.map(([id, title]) => (
           <button key={id} type="button" class="chip" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })}>{title}</button>

@@ -41,7 +41,7 @@ function MailAccountForm({ initial, onSaved }: { initial: MailAccount; onSaved: 
   return (
     <form class="card form-card mail-account" onSubmit={save.onSubmit}>
       <h2>Your email</h2>
-      <p class="muted small">Emails you send to clients from ClientStudio come from this address, and show on their timeline.</p>
+      <p class="muted small">Emails you send to clients from Contact come from this address, and show on their timeline.</p>
       {save.error && <Notice tone="error">{save.error}</Notice>}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <div class="form-grid">
@@ -70,7 +70,7 @@ function MailAccountForm({ initial, onSaved }: { initial: MailAccount; onSaved: 
       <Checkbox label="Send me a copy of every email (Bcc)" checked={v.bcc_self} onChecked={(bcc_self) => set({ bcc_self })} />
       <details class="guide" open={Boolean(v.imap_host)}>
         <summary>Read replies (IMAP)</summary>
-        <p class="muted small">So replies show on the timeline and stop sequences. ClientStudio only reads mail from people you have in it.</p>
+        <p class="muted small">So replies show on the timeline and stop sequences. Contact only reads mail from people you have in it.</p>
         <div class="form-grid">
           <Field label="IMAP server" value={v.imap_host} onValue={(imap_host) => set({ imap_host })} />
           <Field label="IMAP port" type="number" value={v.imap_port} onValue={(imap_port) => set({ imap_port })} />

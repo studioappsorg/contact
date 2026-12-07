@@ -14,12 +14,12 @@ const valid = oneOf<Theme>('light', 'dark');
 const systemQuery = () => matchMedia('(prefers-color-scheme: dark)');
 const system = (): Theme => (systemQuery().matches ? 'dark' : 'light');
 
-/** Tidy away an old local-storage value (MailStudio's scheme). */
+/** Tidy away an old local-storage value (Campaign's scheme). */
 function migrate(): void {
   try {
-    const old = localStorage.getItem('clientstudio:ui-theme');
+    const old = localStorage.getItem('contact:ui-theme');
     if (old === 'light' || old === 'dark') setPref(KEY, old);
-    localStorage.removeItem('clientstudio:ui-theme');
+    localStorage.removeItem('contact:ui-theme');
   } catch {
     // Storage unavailable: nothing to carry over.
   }
