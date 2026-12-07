@@ -107,7 +107,7 @@ its own** (STUDIO_HUB unset), as every Studio app must.
 |---|---|---|---|
 | C5 | Shared business settings (hub F2) | The hub's Business settings reach Contact and show read-only in it; on its own, Contact's own settings work as before | Built 7 Dec |
 | C6 | Needs attention and search everywhere (hub F4, F5) | The hub's left panel and Ctrl+K show Contact's items, filtered by role | Built 7 Dec |
-| C7 | Events to the hub (hub F4, F6) | Contact's changes show in the hub's activity feed and can trigger automations | |
+| C7 | Events to the hub (hub F4, F6) | Contact's changes show in the hub's activity feed and can trigger automations | Built 7 Dec |
 | C8 | Actions for automations (hub F6, F7, F10) | The hub's automations can upsert, find, note, tag and suppress people in Contact, once per idempotency key | |
 | C9 | Tidy-ups | See C9 below | |
 | C10 | Release `v0.3.0` and the catalog | 0.3.0 offered in StudioHub; studio-checks' daily run green | |

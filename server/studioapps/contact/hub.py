@@ -55,6 +55,7 @@ from . import __version__, accounts, tenancy
 from .config import ACCOUNT_NAME, APP_FOLDER, Settings
 from .db import connect, migrate_account, now, transaction
 from .errors import ProblemError
+from .hubevents import MANIFEST_EVENTS
 
 log = logging.getLogger("contact")
 
@@ -83,6 +84,8 @@ MANIFEST: dict[str, Any] = {
     # Needs attention, and search everywhere (design §7.3, §7.4; home.py, search.py).
     "attention": True,
     "search": True,
+    # What it tells the hub about, for the activity feed and automations (hubevents.py).
+    "events": MANIFEST_EVENTS,
     # Figures for StudioHub's Home (design §7).
     "stats": [
         {"id": "people", "label": "People", "format": "number", "link": f"/{SLUG}/people"},

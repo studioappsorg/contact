@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import RedirectResponse
 
-from . import __version__, errors, jobs, web
+from . import __version__, errors, hubevents, jobs, web
 from .accounts import LoginThrottle
 from .api import (
     accounts,
@@ -62,6 +62,7 @@ FEATURES = [
 
 def create_app(config: Settings | None = None) -> FastAPI:
     config = config or Settings.from_env()
+    hubevents.enabled = config.hub
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -77,6 +78,8 @@ def create_app(config: Settings | None = None) -> FastAPI:
             threading.Thread(
                 target=keep_settings_current, args=(config, stop), name="hub-settings", daemon=True
             ).start()
+        if config.hub and config.run_worker:
+            threading.Thread(target=hubevents.keep_sending, args=(config, stop), name="hub-events", daemon=True).start()
         if config.run_worker:
             from .worker import Worker
 

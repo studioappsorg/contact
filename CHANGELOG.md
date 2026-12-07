@@ -13,6 +13,12 @@
   tasks, today's, and sequence emails waiting for you to check; owners also see steps waiting
   for Campaign and a Campaign connection that isn't working. The hub's Ctrl+K finds people,
   organisations and deals.
+- **Events to StudioHub** (C7): people added or changed, consent changes
+  (`contact.consent_changed`), deals won or lost, tasks done and sequences started show in the
+  hub's activity feed and can start automations. Each is saved with its change and sent within a
+  second or two, or for up to a day if the hub's away. Importing a file doesn't report each person.
+- Webhooks' bodies gain `type` and `occurred_at`, StudioHub's names for `event` and
+  `created_at`, which stay. Their event names haven't changed.
 - Fixed: behind StudioHub nobody could reach their mail account, digest or snippets, because
   the whole "Your login" screen was hidden. They're now under **Your email**.
 

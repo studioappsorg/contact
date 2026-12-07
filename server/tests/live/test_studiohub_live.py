@@ -234,6 +234,15 @@ def test_the_business_name_comes_from_the_hub(stack: dict[str, Any]) -> None:
     assert refused.status_code == 409, refused.text
 
 
+def test_the_hubs_activity(stack: dict[str, Any]) -> None:
+    """The person added above is in the hub's activity feed."""
+    owner, _ = _signed_in(stack["gate"])
+    _until(
+        lambda: "Jane Smith was added to Contact" in owner.get("/_hub/me/home").text,
+        f"Contact's events never reached the hub: {owner.get('/_hub/me/home').text[:800]}",
+    )
+
+
 def test_search_and_needs_attention_in_the_hub(stack: dict[str, Any]) -> None:
     """The hub's search finds the person made above; its left panel shows an overdue task."""
     owner, _ = _signed_in(stack["gate"])

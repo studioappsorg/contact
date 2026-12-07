@@ -1,4 +1,5 @@
-"""Outgoing webhooks: other apps hear about changes as they happen.
+"""Outgoing webhooks: other apps hear about changes as they happen. Behind StudioHub, the hub
+hears about them too (hubevents.py).
 
 `emit()` is called inside the transaction that makes the change, and only queues a delivery;
 a worker job sends them (every 15 seconds), retrying with growing gaps for a day. Each request
@@ -18,7 +19,7 @@ from typing import Any
 
 import httpx
 
-from . import netguard, tenancy
+from . import hubevents, netguard, tenancy
 from .config import Settings
 from .db import connect, now, transaction
 from .ids import new_id
@@ -49,6 +50,7 @@ transport: httpx.BaseTransport | None = None
 
 
 def emit(conn: sqlite3.Connection, event: str, data: dict[str, Any]) -> None:
+    hubevents.queue(conn, event, data)
     has_table = conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'webhooks'").fetchone()
     if not has_table:
         return
@@ -56,7 +58,13 @@ def emit(conn: sqlite3.Connection, event: str, data: dict[str, Any]) -> None:
         wanted = json.loads(hook["events"])
         if "*" not in wanted and event not in wanted:
             continue
-        payload = json.dumps({"id": new_id("event"), "event": event, "created_at": now(), "data": data}, default=str)
+        moment = now()
+        # `type` and `occurred_at` are StudioHub's names for the same things (contract 2).
+        payload = json.dumps(
+            {"id": new_id("event"), "event": event, "type": event, "created_at": moment, "occurred_at": moment,
+             "data": data},
+            default=str,
+        )  # fmt: skip
         conn.execute(
             "INSERT INTO webhook_deliveries (id, webhook_id, event, payload, next_attempt_at, created_at)"
             " VALUES (?, ?, ?, ?, ?, ?)",

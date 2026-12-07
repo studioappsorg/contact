@@ -9,8 +9,8 @@ from fastapi import APIRouter, File, Query, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import Field
 
+from .. import hubevents, tenancy
 from .. import search as finding
-from .. import tenancy
 from ..db import now, transaction
 from ..deps import Db, MainDb, ReadKey, WriteKey
 from ..errors import ProblemError, not_found
@@ -36,7 +36,8 @@ async def upload(conn: Db, who: WriteKey, file: Annotated[UploadFile, File()]) -
 def run_import(import_id: str, body: importer.RunIn, conn: Db, who: WriteKey) -> dict[str, Any]:
     conn.execute("BEGIN IMMEDIATE")
     try:
-        result = importer.run(conn, who, import_id, body)
+        with hubevents.importing():
+            result = importer.run(conn, who, import_id, body)
     except BaseException:
         conn.execute("ROLLBACK")
         raise

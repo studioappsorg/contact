@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi.testclient import TestClient
 
-from studioapps.contact import hub, tenancy
+from studioapps.contact import hub, hubevents, tenancy
 from studioapps.contact.app import create_app
 from studioapps.contact.config import Settings
 from studioapps.contact.db import connect
@@ -77,6 +77,8 @@ def _fresh() -> Iterator[None]:
     hub._ready.clear()
     tenancy._hub_names.clear()
     HUB_USERS["users"] = []
+    hubevents.enabled = False
+    hubevents._waiting.clear()
 
 
 @pytest.fixture
