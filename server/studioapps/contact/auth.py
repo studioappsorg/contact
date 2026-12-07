@@ -34,7 +34,7 @@ class Principal:
     id: str
     name: str
     scopes: frozenset[str]
-    kind: str = "key"  # "key" or "user"
+    kind: str = "key"  # "key", "user", or "automation" (StudioHub's, hubactions.py)
     csrf_token: str | None = None
     account_id: str | None = None
     role: str = "owner"  # owner or user, in that account; keys are made by owners

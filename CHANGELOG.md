@@ -1,8 +1,31 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - CI checks every address against studio-checks, as the other apps do.
+- **Shared business settings** (C5). Behind StudioHub, the business name, time zone, currency,
+  date format, first day of the week and role names come from the hub's Business screens, and
+  show read-only in Contact with "Change in StudioHub". A field the hub leaves blank stays
+  Contact's own. The account now shows the business's name, not its username. Daily digests are
+  sent by the hub. On its own install nothing is locked, and Contact gains the date format and
+  role name settings.
+- **Needs attention and search everywhere** (C6). StudioHub's left panel shows your overdue
+  tasks, today's, and sequence emails waiting for you to check; owners also see steps waiting
+  for Campaign and a Campaign connection that isn't working. The hub's Ctrl+K finds people,
+  organisations and deals.
+- **Events to StudioHub** (C7): people added or changed, consent changes
+  (`contact.consent_changed`), deals won or lost, tasks done and sequences started show in the
+  hub's activity feed and can start automations. Each is saved with its change and sent within a
+  second or two, or for up to a day if the hub's away. Importing a file doesn't report each person.
+- **Actions for StudioHub's automations** (C8): `contact.upsert`, `contact.find`, `note.add`,
+  `tag.add` and `contact.suppress`. Each happens once per automation step, however often the
+  hub retries, and the timeline says "by automation: …". Upserting fills in what's blank and
+  never overwrites; suppressing only ever restricts.
+- Webhooks' bodies gain `type` and `occurred_at`, StudioHub's names for `event` and
+  `created_at`, which stay. Their event names haven't changed.
+- Fixed: in the dark theme, a main button's text was too faint against it while hovered.
+- Fixed: behind StudioHub nobody could reach their mail account, digest or snippets, because
+  the whole "Your login" screen was hidden. They're now under **Your email**.
 
 ## 0.2.0
 

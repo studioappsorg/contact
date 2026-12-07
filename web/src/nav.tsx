@@ -3,10 +3,12 @@
  * switcher and your login. Everything is one click away.
  *
  * Behind StudioHub the hub's bar sits above it, with the app switcher, who's signed in and
- * Sign out, so here there's no login link, account switcher or Log out.
+ * Sign out, so here there's no account switcher or Log out, and the login link is "Your email":
+ * the mail account, digest and snippets are Contact's own.
  */
 
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { roleName } from './accountSettings';
 import { api, type Session } from './api';
 import { Link, navigate, usePath } from './router';
 import { useHub, useIsOwner, useSession } from './session';
@@ -63,12 +65,12 @@ export function AppBar() {
       <GlobalSearch />
       <div class="app-bar__user">
         <AccountMenu />
-        {!hub && (
+        {session.account || !hub ? (
           <Link href="/account" class={`app-bar__link${path === '/account' ? ' is-active' : ''}`}
                 aria-current={path === '/account' ? 'page' : undefined}>
-            {session.user.name || session.user.email}
+            {hub ? 'Your email' : session.user.name || session.user.email}
           </Link>
-        )}
+        ) : null}
         <ThemeToggle />
         {!hub && (
           <button type="button" class="app-bar__link app-bar__button" onClick={() => void signOut()}>
@@ -110,7 +112,7 @@ function AccountMenu() {
   }, [open]);
 
   if (hub || (session.accounts.length < 2 && !session.user.is_admin)) {
-    return session.account ? <span class="app-bar__account" title="Your account">{session.account.name}</span> : null;
+    return session.account ? <span class="app-bar__account" title={`Your role: ${roleName(session.account.role)}`}>{session.account.name}</span> : null;
   }
 
   const switchTo = async (id: string) => {
@@ -139,7 +141,7 @@ function AccountMenu() {
                     class={`account-menu__item${account.id === session.account?.id ? ' is-current' : ''}`}
                     disabled={account.status !== 'active'} onClick={() => void switchTo(account.id)}>
               <span>{account.name}</span>
-              <span class="account-menu__role">{account.status !== 'active' ? 'Suspended' : account.role === 'owner' ? 'Owner' : 'User'}</span>
+              <span class="account-menu__role">{account.status !== 'active' ? 'Suspended' : roleName(account.role)}</span>
             </button>
           ))}
           {session.user.is_admin && (

@@ -38,6 +38,16 @@ OWNER = {
     "email": "ada@example.com",
     "password": "correct horse battery",
 }
+ORDER = {"number": "A42", "customer": {"email": "lee@example.com", "name": "Lee Chan", "phone": ""}}
+SHOP = {
+    "slug": "shop",
+    "name": "Shop",
+    "version": "1.0.0",
+    "contract": 2,
+    "roles": [{"id": "owner", "name": "Owner"}],
+    "default_role": "owner",
+    "events": [{"type": "order.placed", "example": ORDER}],
+}
 PAGE = {"Accept": "text/html"}
 FORGED = {"X-Studio-User": "usr_FORGED", "X-Studio-Role": "owner", "X-Studio-Account": "someone-else"}
 """Headers a browser might send to pretend; Caddy drops them, and the hub sends the real ones."""
@@ -80,6 +90,15 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, Any]]:
              "--all", "--credential-file", str(credential)],
             env=hub_env, check=True, capture_output=True,
         )  # fmt: skip
+        # Another app, which only reports events: what sets off an automation.
+        shop = tmp / "shop.json"
+        shop.write_text(json.dumps(SHOP))
+        shop_credential = tmp / "shop-credential"
+        subprocess.run(
+            [*hub_cli, "register-app", "--manifest", str(shop), "--upstream", "http://127.0.0.1:9",
+             "--all", "--credential-file", str(shop_credential)],
+            env=hub_env, check=True, capture_output=True,
+        )  # fmt: skip
         app_env = {
             **os.environ,
             "STUDIO_HUB": "on",
@@ -113,7 +132,8 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, Any]]:
             )
         )
         _wait(f"{gate}/_hub/health")
-        yield {"gate": gate, "data": tmp / "hub" / "accounts", "app": f"http://127.0.0.1:{app_port}"}
+        yield {"gate": gate, "data": tmp / "hub" / "accounts", "app": f"http://127.0.0.1:{app_port}",
+               "hub": f"http://127.0.0.1:{hub_port}", "shop": shop_credential.read_text().strip()}  # fmt: skip
     finally:
         for proc in procs:
             proc.terminate()
@@ -166,6 +186,10 @@ def test_signed_in_through_the_gateway(stack: dict[str, Any]) -> None:
     made = owner.post("/contact/api/v1/people", json=body, headers={"X-CSRF-Token": csrf})
     assert made.status_code == 201, made.text
 
+    # For the hub's left panel, which keeps each app's items for two minutes: made before it asks.
+    task = {"title": "Ring Jane", "due_date": "2020-01-01"}
+    assert owner.post("/contact/api/v1/tasks", json=task, headers={"X-CSRF-Token": csrf}).status_code == 201
+
     # Signing in and people are the hub's.
     refused = owner.post("/contact/api/v1/auth/logout", headers={"X-CSRF-Token": csrf})
     assert refused.status_code == 409
@@ -210,6 +234,84 @@ def test_home_figures(stack: dict[str, Any]) -> None:
     _until(shown, f"Contact's figures never reached Home: {owner.get('/_hub/me/home').text[:500]}")
 
 
+def test_the_business_name_comes_from_the_hub(stack: dict[str, Any]) -> None:
+    """Set once in StudioHub's Business settings, it reaches Contact and is read-only there."""
+    owner, csrf = _signed_in(stack["gate"])
+    change = {"X-CSRF-Token": csrf}
+    owner.put(
+        "/_hub/account/settings/profile", json={"business_name": "Acme Clinic"}, headers=change
+    ).raise_for_status()
+    owner.put("/_hub/account/settings/regional", json={"time_zone": "Australia/Sydney", "date_format": "dmy"},
+              headers=change).raise_for_status()  # fmt: skip
+
+    def arrived() -> bool:
+        name = owner.get("/contact/api/v1/auth/status").json()["user"]["account"]["name"]
+        zone = owner.get("/contact/api/v1/settings").json()["general"]["timezone"]
+        return bool(name == "Acme Clinic" and zone == "Australia/Sydney")
+
+    _until(arrived, "the hub's business settings never reached Contact")
+    refused = owner.patch("/contact/api/v1/accounts/current", json={"name": "Mine"}, headers=change)
+    assert refused.status_code == 409, refused.text
+
+
+def test_the_hubs_activity(stack: dict[str, Any]) -> None:
+    """The person added above is in the hub's activity feed."""
+    owner, _ = _signed_in(stack["gate"])
+    _until(
+        lambda: "Jane Smith was added to Contact" in owner.get("/_hub/me/home").text,
+        f"Contact's events never reached the hub: {owner.get('/_hub/me/home').text[:800]}",
+    )
+
+
+def test_search_and_needs_attention_in_the_hub(stack: dict[str, Any]) -> None:
+    """The hub's search finds the person made above; its left panel shows an overdue task."""
+    owner, _ = _signed_in(stack["gate"])
+    found = owner.get("/_hub/me/search", params={"q": "Jane Smith"}).json()
+    results = [r for g in found["groups"] if g["app"] == "contact" for r in g["results"]]
+    assert [r["title"] for r in results] == ["Jane Smith"], found
+    assert results[0]["link"].startswith("/contact/people/per_")
+
+    _until(lambda: "1 overdue task" in owner.get("/_hub/me/attention").text, "Contact's items never reached the hub")
+
+
+def test_an_automation_adds_someone_once(stack: dict[str, Any]) -> None:
+    """Another app's event → contact.upsert → note.add, made and run by the real hub. The same
+    event again changes nothing."""
+    owner, csrf = _signed_in(stack["gate"])
+    change = {"X-CSRF-Token": csrf}
+    me = owner.get("/_hub/session").json()["user"]
+    owner.put(f"/_hub/users/{me['id']}/apps/shop", json={"role": "owner"}, headers=change).raise_for_status()
+    automation = {
+        "name": "Website sale",
+        "trigger": {"app": "shop", "event": "order.placed"},
+        "steps": [
+            {"name": "contact", "app": "contact", "action": "contact.upsert",
+             "input": {"email": "{{event.customer.email}}", "name": "{{event.customer.name}}",
+                       "phone": "{{event.customer.phone}}", "tags": ["customer"]}},
+            {"name": "note", "app": "contact", "action": "note.add",
+             "input": {"contact_id": "{{steps.contact.contact_id}}", "text": "Ordered {{event.number}}"}},
+        ],
+    }  # fmt: skip
+    made = owner.post("/_hub/automations", json=automation, headers=change)
+    assert made.status_code == 201, made.text
+
+    event = {"id": "ord_1", "type": "order.placed", "account": OWNER["username"], "data": ORDER}  # fmt: skip
+    for _ in range(2):
+        httpx.post(f"{stack['hub']}/_hub/api/apps/shop/events", json=event,
+                   headers={"Authorization": f"Bearer {stack['shop']}"}).raise_for_status()  # fmt: skip
+
+    def runs() -> Any:
+        return owner.get("/_hub/automations/runs").json()["data"]
+
+    _until(lambda: any(r["status"] == "done" for r in runs()), f"the run never finished: {runs()}")
+    assert len(runs()) == 1
+    people = owner.get("/contact/api/v1/people", params={"q": "lee@example.com"}).json()["data"]
+    assert [(p["name"], p["tags"]) for p in people] == [("Lee Chan", ["customer"])]
+    timeline = owner.get(f"/contact/api/v1/people/{people[0]['id']}/timeline").json()["data"]
+    notes = [a for a in timeline if a["type"] == "note"]
+    assert [(a["body"], a["user_name"]) for a in notes] == [("Ordered A42", "by automation: Website sale")]
+
+
 @pytest.mark.skipif(not os.environ.get("PLAYWRIGHT_CHROMIUM"), reason="needs PLAYWRIGHT_CHROMIUM")
 def test_in_a_browser(stack: dict[str, Any], tmp_path: Path) -> None:
     """Signed in through the hub, Contact loads with StudioHub's bar and no Log out of its own;
@@ -240,5 +342,12 @@ def test_in_a_browser(stack: dict[str, Any], tmp_path: Path) -> None:
         page.wait_for_load_state("networkidle")
         assert page.get_by_text("Add someone").count() == 0  # people are added in StudioHub
         page.screenshot(path=str(shots / "hub-users.png"))
+        page.goto(f"{stack['gate']}/contact/settings")
+        page.get_by_text("Change in StudioHub").first.wait_for()
+        page.screenshot(path=str(shots / "hub-settings.png"), full_page=True)
+        page.goto(f"{stack['gate']}/contact/account")
+        page.get_by_role("heading", name="Daily digest").wait_for()  # Contact's own, so still here
+        assert page.get_by_label("Current password").count() == 0  # the hub's
+        page.screenshot(path=str(shots / "hub-your-email.png"))
         browser.close()
     assert errors == []

@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { roleName } from '../accountSettings';
 import { api, type Member } from '../api';
 import { resetMembers, useTitle } from '../hooks';
 import { useHub, useIsOwner, useSession } from '../session';
@@ -32,9 +33,9 @@ export function Users() {
                 <td>{m.email}</td>
                 <td>{owner && m.id !== session.user.id
                   ? <select value={m.role} aria-label="Role" onChange={(e) => act(() => api(`/users/${m.id}`, 'PATCH', { role: e.currentTarget.value }))}>
-                      <option value="user">User</option><option value="owner">Owner</option>
+                      <option value="user">{roleName('user')}</option><option value="owner">{roleName('owner')}</option>
                     </select>
-                  : m.role === 'owner' ? 'Owner' : hub ? 'Member' : 'User'}</td>
+                  : roleName(m.role)}</td>
                 <td class="muted small">{formatDate(m.last_login_at)}</td>
                 {owner && <td class="table__actions">{m.id !== session.user.id &&
                   <Button variant="danger" onClick={() => confirm(`Remove ${m.name || m.email} from this account?`) && act(() => api(`/users/${m.id}`, 'DELETE'))}>Remove</Button>}</td>}
@@ -72,7 +73,7 @@ function AddUser({ onAdded }: { onAdded: () => void }) {
         <Field label="Email" type="email" value={email} onValue={setEmail} required />
         <Field label="Starting password" type="password" value={password} onValue={setPassword} autoComplete="new-password"
                hint="Not needed if they already log in to this install." />
-        <Select label="Role" value={role} onValue={setRole} options={[['user', 'User'], ['owner', 'Owner']]} />
+        <Select label="Role" value={role} onValue={setRole} options={[['user', roleName('user')], ['owner', roleName('owner')]]} />
       </div>
       <div><Button type="submit" variant="primary" busy={busy}>Add</Button></div>
     </form>

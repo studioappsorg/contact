@@ -236,6 +236,14 @@ export interface GeneralSettings {
   timezone: string;
   currency: string;
   week_starts: number;
+  date_format: '' | 'dmy' | 'mdy' | 'ymd';
+}
+
+export interface AccountSettings {
+  general: GeneralSettings;
+  role_names: Record<Role, string>;
+  /** Fields StudioHub looks after, with where in the hub to change each. */
+  locked: Record<string, string>;
 }
 
 export type ActivityType = 'note' | 'call' | 'meeting' | 'email' | 'task' | 'system' | 'external';
@@ -292,6 +300,8 @@ export interface SmtpSettings {
   from_email: string;
   password_set: boolean;
   configured: boolean;
+  /** Behind StudioHub: whether the hub sends Contact's own email, and from what address. */
+  hub: { through_hub: boolean; change_url: string; from_name: string; from_email: string };
 }
 
 export interface PipelineStage {

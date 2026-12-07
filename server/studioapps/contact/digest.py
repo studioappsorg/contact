@@ -10,8 +10,10 @@ import logging
 import sqlite3
 from typing import Any
 
-from . import clock, mailer, tenancy
-from .config import Settings
+from studioapps import mail
+
+from . import clock, mailer, shared, tenancy
+from .config import APP_FOLDER, Settings
 from .db import connect, transaction
 from .repositories import tasks
 from .worker import JOBS, Job
@@ -54,6 +56,11 @@ def build(
     return subject, text, body
 
 
+def hub_sender(settings: Settings, hub_name: str) -> mail.Sender:
+    """Behind StudioHub: the hub sends it, with the account's own sending settings."""
+    return mail.HubSender(settings.hub_url, APP_FOLDER, hub_name, settings.app_credential)
+
+
 def run_account(settings: Settings, main: sqlite3.Connection, account_id: str, account_name: str) -> int:
     where = tenancy.place(settings, account_id)
     if not where.database_path.exists():
@@ -65,7 +72,8 @@ def run_account(settings: Settings, main: sqlite3.Connection, account_id: str, a
         if not wanted:
             return 0
         config = mailer.smtp_settings(conn)
-        if not config.configured:
+        through_hub = shared.mail_through_hub(settings, conn)
+        if not through_hub and not config.configured:
             return 0
         local = clock.local_now(conn)
         today = local.date().isoformat()
@@ -83,11 +91,17 @@ def run_account(settings: Settings, main: sqlite3.Connection, account_id: str, a
             due = tasks.list_tasks(conn, view="today", assignee=row["user_id"])
             if overdue or due:
                 subject, text, body = build(user["name"] or user["email"], account_name, overdue, due, where.app_url)
-                message = mailer.Message(to=user["email"], subject=subject, text=text, html=body)
                 try:
-                    mailer.send(config, [mailer.build(message, config)])
+                    if through_hub:
+                        hub_name = tenancy.get(main, account_id)["hub_name"]
+                        hub_sender(settings, hub_name).send(
+                            mail.Message(to=user["email"], subject=subject, text=text, html=body)
+                        )
+                    else:
+                        message = mailer.Message(to=user["email"], subject=subject, text=text, html=body)
+                        mailer.send(config, [mailer.build(message, config)])
                     sent += 1
-                except mailer.SendError as exc:
+                except (mailer.SendError, mail.MailError) as exc:
                     log.warning("Digest for %s in %s not sent: %s", row["user_id"], account_id, exc)
                     continue
             with transaction(conn):

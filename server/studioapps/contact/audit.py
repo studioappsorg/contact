@@ -13,6 +13,8 @@ from .ids import new_id
 
 
 def actor_name(who: Principal) -> str:
+    if who.kind == "automation":
+        return f"by automation: {who.name}"  # a StudioHub automation (hubactions.py)
     return who.name if who.kind == "user" else f"API key “{who.name}”"
 
 

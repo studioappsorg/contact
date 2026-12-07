@@ -3,7 +3,7 @@
 import { useState } from 'preact/hooks';
 import { api, type SmtpSettings } from '../api';
 import { useSession } from '../session';
-import { Button, Field, Loading, Notice, Select, useLoad, useSubmit } from '../ui';
+import { Button, Field, FromHub, Loading, Notice, Select, useLoad, useSubmit } from '../ui';
 
 export function EmailCard() {
   const [result, reload] = useLoad(() => api<SmtpSettings>('/settings/smtp'));
@@ -33,6 +33,12 @@ function EmailForm({ initial, onSaved }: { initial: SmtpSettings; onSaved: () =>
     <form class="card form-card" onSubmit={save.onSubmit}>
       <h2>Email sending</h2>
       <p class="muted small">The mail server Contact sends through: daily digests now, and email to clients from your own address later. Any SMTP service works (your email provider, Postmark, Mailgun, SMTP2GO, AuthSMTP…).</p>
+      {initial.hub.through_hub && (
+        <Notice>
+          StudioHub sends Contact's own email, such as daily digests{initial.hub.from_email ? `, from ${initial.hub.from_email}` : ''}. <FromHub href={initial.hub.change_url} />{' '}
+          The mail server below is only for people who send to clients through the business's email settings.
+        </Notice>
+      )}
       {save.error && <Notice tone="error">{save.error}</Notice>}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <div class="form-grid">

@@ -1,6 +1,7 @@
 /** Shared pieces for contacts: stage badges, tag input, custom field inputs, pickers. */
 
 import type { ComponentChildren } from 'preact';
+import { formatDay } from './accountSettings';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, type CustomField, type FieldValue, type OrganisationSummary, type Page, type PersonSummary, type StageRef, type Tag } from './api';
 import { Link } from './router';
@@ -103,7 +104,7 @@ export function FieldInputs({ fields, values, onValues }: {
 export function formatFieldValue(field: CustomField, value: FieldValue): string {
   if (value == null) return '';
   if (field.type === 'yesno') return value ? 'Yes' : 'No';
-  if (field.type === 'date') return new Date(`${String(value)}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' });
+  if (field.type === 'date') return formatDay(new Date(`${String(value)}T00:00:00`));
   if (field.type === 'number') return Number(value).toLocaleString();
   return String(value);
 }

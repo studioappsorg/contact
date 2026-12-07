@@ -52,9 +52,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from . import __version__, accounts, tenancy
+from .automation import MANIFEST_ACTIONS
 from .config import ACCOUNT_NAME, APP_FOLDER, Settings
 from .db import connect, migrate_account, now, transaction
 from .errors import ProblemError
+from .hubevents import MANIFEST_EVENTS
 
 log = logging.getLogger("contact")
 
@@ -78,7 +80,16 @@ MANIFEST: dict[str, Any] = {
     "public_paths": ["/a/"],
     # Scripts and the other Studio apps (Forms, Timekeeper, Ledger send events) use an API key.
     "api_paths": ["/api/v1/"],
-    # Contract 2: figures for StudioHub's Home (design §7).
+    # Contract 2: the shared business settings it uses (design §5; shared.py).
+    "uses_settings": ["profile", "regional", "sending", "roles"],
+    # Needs attention, and search everywhere (design §7.3, §7.4; home.py, search.py).
+    "attention": True,
+    "search": True,
+    # What it tells the hub about, for the activity feed and automations (hubevents.py).
+    "events": MANIFEST_EVENTS,
+    # What automations can ask it to do (automation.py).
+    "actions": MANIFEST_ACTIONS,
+    # Figures for StudioHub's Home (design §7).
     "stats": [
         {"id": "people", "label": "People", "format": "number", "link": f"/{SLUG}/people"},
         {"id": "new_people_week", "label": "New people this week", "format": "number", "link": f"/{SLUG}/people"},
@@ -554,9 +565,77 @@ class Provision(BaseModel):
     """The account's display name, when the hub sends it ("Acme Clinic" for acme-clinic)."""
 
 
+class SharedSettings(BaseModel):
+    """What `PUT /_studio/accounts/{a}/settings` carries (StudioHub's business.document)."""
+
+    model_config = ConfigDict(extra="ignore")
+    version: int
+    settings: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    mail_through_hub: bool = True
+
+
 class Revoke(BaseModel):
     model_config = ConfigDict(extra="ignore")
     user_id: str = ""
+
+
+# ---------------------------------------------------------------------------
+# The business settings the hub holds for every app (shared.py)
+
+
+def apply_settings(settings: Settings, account_id: str, document: dict[str, Any]) -> list[str]:
+    from . import shared
+
+    main = _main(settings)
+    conn = connect(tenancy.place(settings, account_id).database_path)
+    try:
+        return shared.apply(main, conn, account_id, document)
+    finally:
+        conn.close()
+        main.close()
+
+
+def pull_settings(settings: Settings) -> int:
+    """Ask the hub for each account's settings, sending the last version seen (design §5.2).
+    Returns how many accounts had something new."""
+    from . import shared
+
+    if not settings.hub_url or not settings.app_credential:
+        return 0
+    main = _main(settings)
+    try:
+        places = [(p, tenancy.get(main, p.account_id)["hub_name"]) for p in tenancy.active_places(main, settings)]
+    finally:
+        main.close()
+    pulled = 0
+    for where, name in places:
+        try:
+            conn = connect(where.database_path)
+            try:
+                seen = shared.store(conn).hub_version()
+            finally:
+                conn.close()
+            query = f"?version={seen}" if seen is not None else ""
+            answer = _get_json(
+                f"{settings.hub_url}/_hub/api/apps/{SLUG}/accounts/{quote(name)}/settings{query}",
+                settings.app_credential,
+            )
+            if answer.get("changed"):
+                apply_settings(settings, where.account_id, answer)
+                pulled += 1
+        except Exception:
+            log.warning("Couldn't get %s's settings from StudioHub", name, exc_info=True)
+    return pulled
+
+
+def keep_settings_current(settings: Settings, stop: threading.Event, every: float = 3600) -> None:
+    while True:
+        try:
+            pull_settings(settings)
+        except Exception:
+            log.warning("Couldn't get settings from StudioHub", exc_info=True)
+        if stop.wait(every):
+            return
 
 
 def stats(settings: Settings, account_id: str) -> dict[str, int]:
@@ -696,6 +775,110 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
     @router.get("/accounts/{name}/stats", dependencies=signed)
     def account_stats(name: str) -> dict[str, Any]:
         return {"stats": stats(settings, _known_account(settings, name))}
+
+    def asking(claims: dict[str, Any], user: str, account_id: str) -> tuple[str | None, bool] | None:
+        """Who the hub is asking for: their login here (None if they haven't opened Contact yet)
+        and whether they're an owner, as the signed token says. None for someone switched off."""
+        hub_id = str(claims.get("user") or "")
+        if not hub_id or (user and user != hub_id):
+            raise ProblemError(400, "no-user", "Who's asking?", "The token names no person.")
+        main = _main(settings)
+        try:
+            row = main.execute(
+                "SELECT u.id, u.active FROM users u JOIN account_members m ON m.user_id = u.id"
+                " WHERE u.hub_user_id = ? AND m.account_id = ?",
+                (hub_id, account_id),
+            ).fetchone()
+        finally:
+            main.close()
+        if row is not None and not row["active"]:
+            return None
+        return (str(row["id"]) if row else None), claims.get("role") == "owner"
+
+    @router.get("/accounts/{name}/attention")
+    def account_attention(
+        name: str,
+        user: str = "",
+        claims: dict[str, Any] = Depends(hub_call),  # noqa: B008  (a closure: Annotated can't name it)
+    ) -> dict[str, Any]:
+        """What needs this person's attention (home.py)."""
+        from . import home
+
+        account_id = _known_account(settings, name)
+        who = asking(claims, user, account_id)
+        if who is None:
+            return {"items": []}
+        conn = connect(tenancy.place(settings, account_id).database_path)
+        try:
+            return {"items": home.attention(conn, *who, settings.prefix)}
+        finally:
+            conn.close()
+
+    @router.get("/accounts/{name}/search")
+    def account_search(
+        name: str,
+        q: str = "",
+        user: str = "",
+        limit: int = 8,
+        claims: dict[str, Any] = Depends(hub_call),  # noqa: B008  (a closure: Annotated can't name it)
+    ) -> dict[str, Any]:
+        """StudioHub's search everywhere (search.py)."""
+        from . import search
+
+        account_id = _known_account(settings, name)
+        if asking(claims, user, account_id) is None:
+            return {"results": []}
+        conn = connect(tenancy.place(settings, account_id).database_path)
+        try:
+            return {"results": search.for_hub(conn, q[:200], settings.prefix, max(1, min(limit, 20)))}
+        finally:
+            conn.close()
+
+    @router.post("/accounts/{name}/actions/{action}")
+    def do_action(
+        name: str,
+        action: str,
+        body: dict[str, Any],
+        idempotency_key: Annotated[str, Header()] = "",
+        claims: dict[str, Any] = Depends(hub_call),  # noqa: B008  (a closure: Annotated can't name it)
+    ) -> dict[str, Any]:
+        """An automation step (design §6.2), once per Idempotency-Key (hubactions.py)."""
+        from . import hubactions
+
+        account_id = _known_account(settings, name)
+        main = _main(settings)
+        try:
+            tenancy.check_open(main, account_id)
+        finally:
+            main.close()
+        where = tenancy.place(settings, account_id)
+        conn = connect(where.database_path)
+        try:
+            return hubactions.perform(conn, where, idempotency_key, action, body, claims)
+        finally:
+            conn.close()
+
+    @router.get("/accounts/{name}/settings", dependencies=signed)
+    def get_settings(name: str) -> dict[str, Any]:
+        """Contact's own values, for the hub to offer when an account joins (design §5.4)."""
+        from . import shared
+
+        account_id = _known_account(settings, name)
+        main = _main(settings)
+        try:
+            called = str(tenancy.get(main, account_id)["name"])
+        finally:
+            main.close()
+        conn = connect(tenancy.place(settings, account_id).database_path)
+        try:
+            return {"settings": shared.offered(conn, called, name), "version": shared.store(conn).hub_version()}
+        finally:
+            conn.close()
+
+    @router.put("/accounts/{name}/settings", dependencies=signed)
+    def put_settings(name: str, body: SharedSettings) -> dict[str, Any]:
+        """The hub's values, stored "from StudioHub" and used as Contact's own."""
+        return {"changed": apply_settings(settings, _known_account(settings, name), body.model_dump())}
 
     @router.get("/accounts/{name}/local-users", dependencies=signed)
     def local_users(name: str) -> dict[str, Any]:

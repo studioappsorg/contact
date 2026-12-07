@@ -12,7 +12,7 @@ from .. import accounts as logins
 from .. import tenancy
 from ..config import Settings
 from ..db import transaction
-from ..deps import AdminPrincipal, MainDb, OwnerKey, ReadKey, UserPrincipal
+from ..deps import AdminPrincipal, Db, MainDb, OwnerKey, ReadKey, UserPrincipal
 from ..errors import ProblemError
 from ..schemas import Strict
 from .auth import me_for
@@ -54,8 +54,12 @@ def current(main: MainDb, who: ReadKey) -> dict[str, Any]:
 
 
 @router.patch("/current", summary="Rename the open account (owners)")
-def rename(body: AccountRename, main: MainDb, who: OwnerKey) -> dict[str, Any]:
+def rename(body: AccountRename, request: Request, main: MainDb, conn: Db, who: OwnerKey) -> dict[str, Any]:
+    from .. import shared
+
     assert who.account_id is not None
+    settings: Settings = request.app.state.settings
+    shared.refuse_locked(conn, settings.hub, {"account_name"})
     with transaction(main):
         main.execute("UPDATE accounts SET name = ? WHERE id = ?", (body.name, who.account_id))
     return current(main, who)

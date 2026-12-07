@@ -2,6 +2,7 @@
 
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { formatDateTime } from './accountSettings';
 import { api, ApiError } from './api';
 
 // ---------------------------------------------------------------------------
@@ -261,10 +262,8 @@ export function useSubmit(action: () => Promise<void>): {
 // ---------------------------------------------------------------------------
 // Formatting
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
 export function formatDate(iso: string | null): string {
-  return iso ? dateFormat.format(new Date(iso)) : '—';
+  return iso ? formatDateTime(new Date(iso)) : '—';
 }
 
 export function fullName(person: { first_name: string; last_name: string }): string {
@@ -273,6 +272,11 @@ export function fullName(person: { first_name: string; last_name: string }): str
 
 export function count(n: number, singular: string, plural = `${singular}s`): string {
   return `${n.toLocaleString()} ${n === 1 ? singular : plural}`;
+}
+
+/** Beside something StudioHub looks after for every app. */
+export function FromHub({ href }: { href: string }) {
+  return <a href={href} target="_top">Change in StudioHub</a>;
 }
 
 /** Text with a Copy button, for values people paste somewhere else. */
