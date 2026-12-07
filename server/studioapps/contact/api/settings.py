@@ -11,6 +11,7 @@ from fastapi import APIRouter, Request
 from pydantic import Field, field_validator
 
 from .. import mailer
+from ..config import Settings
 from ..db import now, transaction
 from ..deps import Db, OwnerKey, OwnerReadKey, ReadKey
 from ..schemas import Strict
@@ -23,6 +24,8 @@ class General(Strict):
     currency: Annotated[str, Field(min_length=3, max_length=3)] = "AUD"
     week_starts: Annotated[int, Field(ge=0, le=6)] = 1
     """0 Sunday … 6 Saturday."""
+    date_format: Literal["", "dmy", "mdy", "ymd"] = ""
+    """How dates are written: 31/12/2026, 12/31/2026 or 2026-12-31. Empty: as each browser does."""
 
     @field_validator("timezone")
     @classmethod
@@ -59,15 +62,60 @@ def general(conn: sqlite3.Connection) -> General:
     return result
 
 
+class RoleNamesIn(Strict):
+    user: Annotated[str, Field(max_length=30)] = ""
+    """What the everyday role is called here, e.g. Staff. Empty: User (or Member, behind StudioHub)."""
+
+    @field_validator("user")
+    @classmethod
+    def _not_owner(cls, value: str) -> str:
+        if value.lower() == "owner":
+            raise ValueError("two roles can't have the same name")
+        return value
+
+
+def role_names(conn: sqlite3.Connection) -> RoleNamesIn:
+    result: RoleNamesIn = get_group(conn, "roles", RoleNamesIn)
+    return result
+
+
+def _hub(request: Request) -> bool:
+    config: Settings = request.app.state.settings
+    return config.hub
+
+
 @router.get("", summary="The account's settings")
-def read_settings(conn: Db, _: ReadKey) -> dict[str, Any]:
-    return {"general": general(conn).model_dump()}
+def read_settings(request: Request, conn: Db, _: ReadKey) -> dict[str, Any]:
+    """`locked` lists the fields StudioHub looks after, with where in the hub to change each."""
+    from .. import shared
+
+    hub = _hub(request)
+    return {
+        "general": general(conn).model_dump(),
+        "role_names": {"owner": "Owner", "user": role_names(conn).user or ("Member" if hub else "User")},
+        "locked": shared.locked(conn, hub),
+    }
 
 
 @router.put("/general", summary="Change the general settings")
-def put_general(body: General, conn: Db, _: OwnerKey) -> dict[str, Any]:
+def put_general(body: General, request: Request, conn: Db, _: OwnerKey) -> dict[str, Any]:
+    from .. import shared
+
+    before = general(conn).model_dump()
+    changed = {k for k, v in body.model_dump().items() if before[k] != v}
+    shared.refuse_locked(conn, _hub(request), changed)
     with transaction(conn):
         put_group(conn, "general", body)
+    return body.model_dump()
+
+
+@router.put("/roles", summary="Rename the everyday role")
+def put_roles(body: RoleNamesIn, request: Request, conn: Db, _: OwnerKey) -> dict[str, Any]:
+    from .. import shared
+
+    shared.refuse_locked(conn, _hub(request), {"role_names"})
+    with transaction(conn):
+        put_group(conn, "roles", body)
     return body.model_dump()
 
 
@@ -96,8 +144,10 @@ class TestSend(Strict):
 
 
 @router.get("/smtp", summary="Email sending settings (no password)")
-def read_smtp(conn: Db, _: OwnerReadKey) -> dict[str, Any]:
-    return mailer.smtp_settings(conn).public()
+def read_smtp(request: Request, conn: Db, _: OwnerReadKey) -> dict[str, Any]:
+    from .. import shared
+
+    return mailer.smtp_settings(conn).public() | {"hub": shared.sending_view(request.app.state.settings, conn)}
 
 
 @router.put("/smtp", summary="Change email sending settings")

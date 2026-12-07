@@ -78,7 +78,9 @@ MANIFEST: dict[str, Any] = {
     "public_paths": ["/a/"],
     # Scripts and the other Studio apps (Forms, Timekeeper, Ledger send events) use an API key.
     "api_paths": ["/api/v1/"],
-    # Contract 2: figures for StudioHub's Home (design §7).
+    # Contract 2: the shared business settings it uses (design §5; shared.py).
+    "uses_settings": ["profile", "regional", "sending", "roles"],
+    # Figures for StudioHub's Home (design §7).
     "stats": [
         {"id": "people", "label": "People", "format": "number", "link": f"/{SLUG}/people"},
         {"id": "new_people_week", "label": "New people this week", "format": "number", "link": f"/{SLUG}/people"},
@@ -554,9 +556,77 @@ class Provision(BaseModel):
     """The account's display name, when the hub sends it ("Acme Clinic" for acme-clinic)."""
 
 
+class SharedSettings(BaseModel):
+    """What `PUT /_studio/accounts/{a}/settings` carries (StudioHub's business.document)."""
+
+    model_config = ConfigDict(extra="ignore")
+    version: int
+    settings: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    mail_through_hub: bool = True
+
+
 class Revoke(BaseModel):
     model_config = ConfigDict(extra="ignore")
     user_id: str = ""
+
+
+# ---------------------------------------------------------------------------
+# The business settings the hub holds for every app (shared.py)
+
+
+def apply_settings(settings: Settings, account_id: str, document: dict[str, Any]) -> list[str]:
+    from . import shared
+
+    main = _main(settings)
+    conn = connect(tenancy.place(settings, account_id).database_path)
+    try:
+        return shared.apply(main, conn, account_id, document)
+    finally:
+        conn.close()
+        main.close()
+
+
+def pull_settings(settings: Settings) -> int:
+    """Ask the hub for each account's settings, sending the last version seen (design §5.2).
+    Returns how many accounts had something new."""
+    from . import shared
+
+    if not settings.hub_url or not settings.app_credential:
+        return 0
+    main = _main(settings)
+    try:
+        places = [(p, tenancy.get(main, p.account_id)["hub_name"]) for p in tenancy.active_places(main, settings)]
+    finally:
+        main.close()
+    pulled = 0
+    for where, name in places:
+        try:
+            conn = connect(where.database_path)
+            try:
+                seen = shared.store(conn).hub_version()
+            finally:
+                conn.close()
+            query = f"?version={seen}" if seen is not None else ""
+            answer = _get_json(
+                f"{settings.hub_url}/_hub/api/apps/{SLUG}/accounts/{quote(name)}/settings{query}",
+                settings.app_credential,
+            )
+            if answer.get("changed"):
+                apply_settings(settings, where.account_id, answer)
+                pulled += 1
+        except Exception:
+            log.warning("Couldn't get %s's settings from StudioHub", name, exc_info=True)
+    return pulled
+
+
+def keep_settings_current(settings: Settings, stop: threading.Event, every: float = 3600) -> None:
+    while True:
+        try:
+            pull_settings(settings)
+        except Exception:
+            log.warning("Couldn't get settings from StudioHub", exc_info=True)
+        if stop.wait(every):
+            return
 
 
 def stats(settings: Settings, account_id: str) -> dict[str, int]:
@@ -696,6 +766,28 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
     @router.get("/accounts/{name}/stats", dependencies=signed)
     def account_stats(name: str) -> dict[str, Any]:
         return {"stats": stats(settings, _known_account(settings, name))}
+
+    @router.get("/accounts/{name}/settings", dependencies=signed)
+    def get_settings(name: str) -> dict[str, Any]:
+        """Contact's own values, for the hub to offer when an account joins (design §5.4)."""
+        from . import shared
+
+        account_id = _known_account(settings, name)
+        main = _main(settings)
+        try:
+            called = str(tenancy.get(main, account_id)["name"])
+        finally:
+            main.close()
+        conn = connect(tenancy.place(settings, account_id).database_path)
+        try:
+            return {"settings": shared.offered(conn, called, name), "version": shared.store(conn).hub_version()}
+        finally:
+            conn.close()
+
+    @router.put("/accounts/{name}/settings", dependencies=signed)
+    def put_settings(name: str, body: SharedSettings) -> dict[str, Any]:
+        """The hub's values, stored "from StudioHub" and used as Contact's own."""
+        return {"changed": apply_settings(settings, _known_account(settings, name), body.model_dump())}
 
     @router.get("/accounts/{name}/local-users", dependencies=signed)
     def local_users(name: str) -> dict[str, Any]:

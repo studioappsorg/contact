@@ -2,7 +2,7 @@
 
 import { useState } from 'preact/hooks';
 import { api, type MailAccount, type Snippet } from '../api';
-import { Button, Checkbox, Field, Loading, Notice, Select, TextArea, useLoad, useSubmit } from '../ui';
+import { Button, Checkbox, Field, formatDate, Loading, Notice, Select, TextArea, useLoad, useSubmit } from '../ui';
 
 export function MailAccountCard() {
   const [result, reload] = useLoad(() => api<MailAccount>('/mail-account'));
@@ -80,7 +80,7 @@ function MailAccountForm({ initial, onSaved }: { initial: MailAccount; onSaved: 
           <Field label="Folder" value={v.imap_folder} onValue={(imap_folder) => set({ imap_folder })} />
         </div>
         {initial.imap_error && <Notice tone="error">Last check: {initial.imap_error}</Notice>}
-        {initial.imap_checked_at && !initial.imap_error && <p class="muted small">Last checked {new Date(initial.imap_checked_at).toLocaleString()}.</p>}
+        {initial.imap_checked_at && !initial.imap_error && <p class="muted small">Last checked {formatDate(initial.imap_checked_at)}.</p>}
       </details>
       <div class="actions">
         <Button type="submit" variant="primary" busy={save.busy}>Save</Button>

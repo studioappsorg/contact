@@ -1,7 +1,8 @@
 /** The account's settings (owners). Features add their own cards. */
 
 import { useState } from 'preact/hooks';
-import { api, type ApiKey, type GeneralSettings } from '../api';
+import { loadAccountSettings } from '../accountSettings';
+import { api, type AccountSettings, type ApiKey, type GeneralSettings } from '../api';
 import { useStages, useTitle } from '../hooks';
 import { FieldsCard, StagesCard, TagsCard } from './SettingsModel';
 import { EmailCard } from './SettingsEmail';
@@ -9,10 +10,14 @@ import { PipelineCard } from './SettingsPipeline';
 import { RulesCard, StudioAppsCard, WebhooksCard, WebsiteCard } from './SettingsApps';
 import { BackupCard } from './SettingsBackup';
 import { useSession } from '../session';
-import { Button, Checkbox, CopyText, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
+import { Button, Checkbox, CopyText, Field, formatDate, FromHub, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
 const WEEKDAYS: Array<[string, string]> = [
   ['1', 'Monday'], ['0', 'Sunday'], ['6', 'Saturday'],
+];
+
+const DATE_FORMATS: Array<[string, string]> = [
+  ['', "As each person's browser does"], ['dmy', '31/12/2026'], ['mdy', '12/31/2026'], ['ymd', '2026-12-31'],
 ];
 
 const SECTIONS: Array<[string, string]> = [
@@ -32,7 +37,7 @@ export function SettingsPage() {
         ))}
       </nav>
       <div class="settings">
-        <div id="set-business" class="settings__group"><AccountName /><General /></div>
+        <div id="set-business" class="settings__group"><Business /></div>
         <div id="set-email" class="settings__group"><EmailCard /></div>
         <div id="set-stages" class="settings__group"><StagesCard /><PipelineCard /><FieldsCard /><TagsCard /></div>
         <div id="set-apps" class="settings__group"><StudioAppsCard /><RulesCard stages={stages} /></div>
@@ -44,7 +49,38 @@ export function SettingsPage() {
   );
 }
 
-function AccountName() {
+/** The account's name, role names, time and money. StudioHub's fields are read-only. */
+function Business() {
+  const [result, reload] = useLoad(async () => {
+    const [settings, zones] = await Promise.all([
+      api<AccountSettings>('/settings'),
+      api<{ data: string[] }>('/settings/timezones'),
+    ]);
+    return { settings, zones: zones.data };
+  });
+  return <Loading result={result}>{() => result.state === 'ready' && (
+    <>
+      <AccountName locked={result.data.settings.locked} />
+      <RoleNames initial={result.data.settings.role_names.user} locked={result.data.settings.locked} onSaved={reload} />
+      <GeneralForm initial={result.data.settings.general} zones={result.data.zones} locked={result.data.settings.locked} />
+    </>
+  )}</Loading>;
+}
+
+type Locked = AccountSettings['locked'];
+
+/** A value that's changed in StudioHub, shown where its field would be. */
+function ReadOnly({ label, value, href }: { label: string; value: string; href: string }) {
+  return (
+    <div class="field">
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <small class="muted"><FromHub href={href} /></small>
+    </div>
+  );
+}
+
+function AccountName({ locked }: { locked: Locked }) {
   const { session, updateUser } = useSession();
   const [name, setName] = useState(session.account?.name ?? '');
   const [saved, setSaved] = useState(false);
@@ -53,6 +89,14 @@ function AccountName() {
     updateUser(await api('/auth/me'));
     setSaved(true);
   });
+  if (locked.account_name) {
+    return (
+      <section class="card form-card">
+        <h2>Business</h2>
+        <ReadOnly label="Account name" value={name} href={locked.account_name} />
+      </section>
+    );
+  }
   return (
     <form class="card form-card" onSubmit={onSubmit}>
       <h2>Business</h2>
@@ -64,38 +108,64 @@ function AccountName() {
   );
 }
 
-function General() {
-  const [result] = useLoad(async () => {
-    const [settings, zones] = await Promise.all([
-      api<{ general: GeneralSettings }>('/settings'),
-      api<{ data: string[] }>('/settings/timezones'),
-    ]);
-    return { general: settings.general, zones: zones.data };
+function RoleNames({ initial, locked, onSaved }: { initial: string; locked: Locked; onSaved: () => void }) {
+  const [name, setName] = useState(initial === 'User' ? '' : initial);
+  const [saved, setSaved] = useState(false);
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    await api('/settings/roles', 'PUT', { user: name });
+    await loadAccountSettings();
+    setSaved(true);
+    onSaved();
   });
-  return <Loading result={result}>{() => result.state === 'ready' && <GeneralForm initial={result.data.general} zones={result.data.zones} />}</Loading>;
+  if (locked.role_names) {
+    return (
+      <section class="card form-card">
+        <h2>Role names</h2>
+        <ReadOnly label="Everyone but owners is called" value={initial} href={locked.role_names} />
+      </section>
+    );
+  }
+  return (
+    <form class="card form-card" onSubmit={onSubmit}>
+      <h2>Role names</h2>
+      {error && <Notice tone="error">{error}</Notice>}
+      {saved && <Notice tone="success">Saved.</Notice>}
+      <Field label="Everyone but owners is called" value={name} onValue={(v) => { setName(v); setSaved(false); }}
+             placeholder="User" hint="For example Staff. Leave it empty for User." />
+      <div><Button type="submit" variant="primary" busy={busy}>Save</Button></div>
+    </form>
+  );
 }
 
-function GeneralForm({ initial, zones }: { initial: GeneralSettings; zones: string[] }) {
+function GeneralForm({ initial, zones, locked }: { initial: GeneralSettings; zones: string[]; locked: Locked }) {
   const [value, setValue] = useState(initial);
   const [saved, setSaved] = useState(false);
   const set = (patch: Partial<GeneralSettings>) => { setValue({ ...value, ...patch }); setSaved(false); };
   const { busy, error, onSubmit } = useSubmit(async () => {
     setValue(await api<GeneralSettings>('/settings/general', 'PUT', value));
+    await loadAccountSettings();
     setSaved(true);
   });
+  const named = (options: Array<[string, string]>, v: string) => options.find(([key]) => key === v)?.[1] ?? v;
+  const all = ['timezone', 'currency', 'week_starts', 'date_format'].every((f) => locked[f]);
   return (
     <form class="card form-card" onSubmit={onSubmit}>
       <h2>Time and money</h2>
       {error && <Notice tone="error">{error}</Notice>}
       {saved && <Notice tone="success">Saved.</Notice>}
       <div class="form-grid">
-        <Select label="Time zone" value={value.timezone} onValue={(timezone) => set({ timezone })}
-                options={zones.map((z): [string, string] => [z, z.replace(/_/g, ' ')])}
-                hint="Used for due dates, digests and sending times." />
-        <Field label="Currency" value={value.currency} onValue={(currency) => set({ currency })} hint="Three letters, e.g. AUD." />
-        <Select label="Week starts on" value={String(value.week_starts)} onValue={(v) => set({ week_starts: Number(v) })} options={WEEKDAYS} />
+        {locked.timezone ? <ReadOnly label="Time zone" value={value.timezone.replace(/_/g, ' ')} href={locked.timezone} />
+          : <Select label="Time zone" value={value.timezone} onValue={(timezone) => set({ timezone })}
+                    options={zones.map((z): [string, string] => [z, z.replace(/_/g, ' ')])}
+                    hint="Used for due dates, digests and sending times." />}
+        {locked.currency ? <ReadOnly label="Currency" value={value.currency} href={locked.currency} />
+          : <Field label="Currency" value={value.currency} onValue={(currency) => set({ currency })} hint="Three letters, e.g. AUD." />}
+        {locked.week_starts ? <ReadOnly label="Week starts on" value={named(WEEKDAYS, String(value.week_starts))} href={locked.week_starts} />
+          : <Select label="Week starts on" value={String(value.week_starts)} onValue={(v) => set({ week_starts: Number(v) })} options={WEEKDAYS} />}
+        {locked.date_format ? <ReadOnly label="Dates" value={named(DATE_FORMATS, value.date_format)} href={locked.date_format} />
+          : <Select label="Dates" value={value.date_format} onValue={(v) => set({ date_format: v as GeneralSettings['date_format'] })} options={DATE_FORMATS} />}
       </div>
-      <div><Button type="submit" variant="primary" busy={busy}>Save</Button></div>
+      {!all && <div><Button type="submit" variant="primary" busy={busy}>Save</Button></div>}
     </form>
   );
 }

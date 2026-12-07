@@ -210,6 +210,26 @@ def test_home_figures(stack: dict[str, Any]) -> None:
     _until(shown, f"Contact's figures never reached Home: {owner.get('/_hub/me/home').text[:500]}")
 
 
+def test_the_business_name_comes_from_the_hub(stack: dict[str, Any]) -> None:
+    """Set once in StudioHub's Business settings, it reaches Contact and is read-only there."""
+    owner, csrf = _signed_in(stack["gate"])
+    change = {"X-CSRF-Token": csrf}
+    owner.put(
+        "/_hub/account/settings/profile", json={"business_name": "Acme Clinic"}, headers=change
+    ).raise_for_status()
+    owner.put("/_hub/account/settings/regional", json={"time_zone": "Australia/Sydney", "date_format": "dmy"},
+              headers=change).raise_for_status()  # fmt: skip
+
+    def arrived() -> bool:
+        name = owner.get("/contact/api/v1/auth/status").json()["user"]["account"]["name"]
+        zone = owner.get("/contact/api/v1/settings").json()["general"]["timezone"]
+        return bool(name == "Acme Clinic" and zone == "Australia/Sydney")
+
+    _until(arrived, "the hub's business settings never reached Contact")
+    refused = owner.patch("/contact/api/v1/accounts/current", json={"name": "Mine"}, headers=change)
+    assert refused.status_code == 409, refused.text
+
+
 @pytest.mark.skipif(not os.environ.get("PLAYWRIGHT_CHROMIUM"), reason="needs PLAYWRIGHT_CHROMIUM")
 def test_in_a_browser(stack: dict[str, Any], tmp_path: Path) -> None:
     """Signed in through the hub, Contact loads with StudioHub's bar and no Log out of its own;
@@ -240,5 +260,12 @@ def test_in_a_browser(stack: dict[str, Any], tmp_path: Path) -> None:
         page.wait_for_load_state("networkidle")
         assert page.get_by_text("Add someone").count() == 0  # people are added in StudioHub
         page.screenshot(path=str(shots / "hub-users.png"))
+        page.goto(f"{stack['gate']}/contact/settings")
+        page.get_by_text("Change in StudioHub").first.wait_for()
+        page.screenshot(path=str(shots / "hub-settings.png"), full_page=True)
+        page.goto(f"{stack['gate']}/contact/account")
+        page.get_by_role("heading", name="Daily digest").wait_for()  # Contact's own, so still here
+        assert page.get_by_label("Current password").count() == 0  # the hub's
+        page.screenshot(path=str(shots / "hub-your-email.png"))
         browser.close()
     assert errors == []

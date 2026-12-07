@@ -1,5 +1,6 @@
 /** People who look like the same person, side by side, to merge into one. */
 
+import { formatDay } from '../accountSettings';
 import { useState } from 'preact/hooks';
 import { api, type Person } from '../api';
 import { useTitle } from '../hooks';
@@ -57,7 +58,7 @@ function MergeGroup({ group, onDone }: { group: Group; onDone: () => void }) {
             <span class="small">{p.job_title}{p.organisations[0] ? ` · ${p.organisations[0].name}` : ''}</span>
             {p.emails.map((e) => <span key={e.email} class="small">{e.email}</span>)}
             {p.phones.map((x) => <span key={x.phone} class="small">{x.phone}</span>)}
-            <span class="muted small">Added {new Date(p.created_at).toLocaleDateString()} · {p.source}</span>
+            <span class="muted small">Added {formatDay(new Date(p.created_at))} · {p.source}</span>
             <label class="check"><input type="radio" name={`keep-${group.reason}`} checked={keep === p.id} onChange={() => { setKeep(p.id); if (!chosen.includes(p.id)) setChosen([...chosen, p.id]); }} /><span>Keep this one</span></label>
           </div>
         ))}

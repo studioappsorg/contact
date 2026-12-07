@@ -2,6 +2,7 @@
 
 import type { JSX } from 'preact';
 import { useEffect } from 'preact/hooks';
+import { loadAccountSettings } from '../accountSettings';
 import { AppBar, HOME } from '../nav';
 import { match, navigate, usePath } from '../router';
 import { useHub, useSession } from '../session';
@@ -20,6 +21,7 @@ import { SettingsPage } from './Settings';
 import { Users } from './Users';
 import { Today } from './Today';
 import { Help } from './Help';
+import { useLoad } from '../ui';
 
 type Params = Record<string, string>;
 
@@ -49,8 +51,8 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/accounts', () => <AllAccounts />],
 ];
 
-/** Behind StudioHub your name, password and the install's accounts are the hub's. */
-const NOT_BEHIND_HUB = new Set(['/account', '/accounts']);
+/** Behind StudioHub the install's accounts are the hub's. */
+const NOT_BEHIND_HUB = new Set(['/accounts']);
 
 export function Shell() {
   const { session } = useSession();
@@ -65,6 +67,8 @@ function AccountScreens() {
     if (rawPath === '/') navigate(HOME, { replace: true });
   }, [rawPath]);
   const path = rawPath === '/' ? HOME : rawPath;
+  const [settings] = useLoad(loadAccountSettings);
+  if (settings.state === 'loading') return null;
 
   let page: JSX.Element | null = null;
   if (!session.account && path !== '/account' && path !== '/accounts') page = <NoAccount />;

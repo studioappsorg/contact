@@ -1,6 +1,7 @@
 /** Tasks: the add-task form, task rows and the panel on record pages. */
 
 import { useEffect, useState } from 'preact/hooks';
+import { dateLocale } from './accountSettings';
 import { api, type Task } from './api';
 import { PersonPicker } from './components';
 import { memberName, useMembers } from './hooks';
@@ -18,7 +19,7 @@ export function formatDue(t: Task): string {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const diff = Math.round((day.getTime() - today.getTime()) / 86_400_000);
   const label = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday'
-    : day.toLocaleDateString(undefined, { weekday: diff > 0 && diff < 7 ? 'long' : undefined, day: 'numeric', month: 'short', year: day.getFullYear() !== today.getFullYear() ? 'numeric' : undefined });
+    : day.toLocaleDateString(dateLocale(), { weekday: diff > 0 && diff < 7 ? 'long' : undefined, day: 'numeric', month: 'short', year: day.getFullYear() !== today.getFullYear() ? 'numeric' : undefined });
   return t.due_time ? `${label} ${t.due_time}` : label;
 }
 

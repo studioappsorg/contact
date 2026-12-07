@@ -71,9 +71,12 @@ def create_app(config: Settings | None = None) -> FastAPI:
         stop = threading.Event()
         thread = None
         if config.hub:
-            from .hub import report_started
+            from .hub import keep_settings_current, report_started
 
             threading.Thread(target=report_started, args=(config,), name="hub-started", daemon=True).start()
+            threading.Thread(
+                target=keep_settings_current, args=(config, stop), name="hub-settings", daemon=True
+            ).start()
         if config.run_worker:
             from .worker import Worker
 

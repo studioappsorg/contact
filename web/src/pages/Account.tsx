@@ -1,13 +1,33 @@
-/** Your own login: name and password. */
+/** Your own login: name and password (StudioHub's, behind it), digest, email account and snippets. */
 
 import { useState } from 'preact/hooks';
 import { api } from '../api';
 import { useTitle } from '../hooks';
-import { useSession } from '../session';
+import { useHub, useSession } from '../session';
 import { MailAccountCard, SnippetsCard } from './AccountEmail';
 import { Button, Checkbox, Field, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
 export function Account() {
+  return useHub() ? <YourEmail /> : <YourLogin />;
+}
+
+/** Behind StudioHub: your name and password are the hub's; these are Contact's own. */
+function YourEmail() {
+  useTitle('Your email');
+  const { session } = useSession();
+  return (
+    <>
+      <PageHeader title="Your email" intro={session.user.email} />
+      <div class="settings account-email">
+        <Digest />
+        <MailAccountCard />
+        <SnippetsCard />
+      </div>
+    </>
+  );
+}
+
+function YourLogin() {
   useTitle('Your login');
   const { session, updateUser } = useSession();
   const [name, setName] = useState(session.user.name);

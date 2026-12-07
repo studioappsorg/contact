@@ -3,6 +3,14 @@
 ## Unreleased
 
 - CI checks every address against studio-checks, as the other apps do.
+- **Shared business settings** (C5). Behind StudioHub, the business name, time zone, currency,
+  date format, first day of the week and role names come from the hub's Business screens, and
+  show read-only in Contact with "Change in StudioHub". A field the hub leaves blank stays
+  Contact's own. The account now shows the business's name, not its username. Daily digests are
+  sent by the hub. On its own install nothing is locked, and Contact gains the date format and
+  role name settings.
+- Fixed: behind StudioHub nobody could reach their mail account, digest or snippets, because
+  the whole "Your login" screen was hidden. They're now under **Your email**.
 
 ## 0.2.0
 
