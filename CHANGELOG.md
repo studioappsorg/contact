@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- CI checks every address against studio-checks, as the other apps do.
+
 ## 0.2.0
 
 - **Behind StudioHub** (`STUDIO_HUB=on`, C2): the hub signs people in and names the account on
