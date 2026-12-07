@@ -86,6 +86,11 @@ def identify(
         who = authenticate(main, authorization)
     else:
         who = session_principal(request, main, cs_session, x_csrf_token)
+    settings: Settings = request.app.state.settings
+    if settings.hub and who is not None:
+        from .hub import check_account
+
+        check_account(settings, who.account_id)
     request.state.principal = who
     return who
 
@@ -130,6 +135,10 @@ def get_public_db(request: Request, main: MainDb) -> Iterator[sqlite3.Connection
     if not raw:
         raise ProblemError(404, "not-found", "Not found", "This address doesn't belong to any account.")
     account_id = tenancy.account_id_from(raw)
+    if settings.hub:
+        from .hub import check_account
+
+        check_account(settings, account_id)
     tenancy.get(main, account_id)
     where = tenancy.place(settings, account_id)
     request.state.place = where

@@ -1,25 +1,14 @@
-/** Small hooks shared by screens: titles for the browser and hub tab, and the account's logins. */
+/** Small hooks shared by screens: titles for the browser tab, and the account's logins. */
 
 import { useEffect, useState } from 'preact/hooks';
 import { all, api, type CustomField, type Member, type Stage } from './api';
-import { StudioBridge } from './bridge';
-import { currentPath, onRouteChange } from './router';
 
-/** Sets the browser tab title and the StudioHub tab label. */
+/** Sets the browser tab title. */
 export function useTitle(title: string | null | undefined): void {
   useEffect(() => {
     if (!title) return;
     document.title = `${title} · Contact`;
-    StudioBridge.setTitle(title);
   }, [title]);
-}
-
-/** Tells the hub where the app is, so its address bar and saved tabs follow. */
-export function startRouteReporting(): void {
-  const report = () => StudioBridge.setRoute(currentPath());
-  report();
-  onRouteChange(report);
-  StudioBridge.on('embedded', report);
 }
 
 let membersCache: Promise<Member[]> | null = null;
@@ -44,27 +33,16 @@ export function memberName(members: Member[], id: string | null | undefined): st
   return found ? found.name || found.email : '';
 }
 
-/** Warn before leaving the page with unsaved changes, and tell the hub. */
+/** Warn before leaving the page with unsaved changes. */
 export function useDirty(dirty: boolean): void {
   useEffect(() => {
-    StudioBridge.setDirty(dirty);
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-      StudioBridge.setDirty(false);
-    };
+    return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
-}
-
-/** Whether the app is inside a StudioHub tab (updates once the handshake settles). */
-export function useEmbedded(): boolean {
-  const [embedded, setEmbedded] = useState(StudioBridge.embedded);
-  useEffect(() => StudioBridge.on('embedded', (p) => setEmbedded(Boolean(p.embedded))), []);
-  return embedded;
 }
 
 let stagesCache: Promise<Stage[]> | null = null;

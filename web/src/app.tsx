@@ -1,12 +1,12 @@
 /**
  * Top level: asks the server whether this install needs setting up and who is logged in,
- * then shows the setup screen, the login screen, or the app.
+ * then shows the setup screen, the login screen, or the app. Behind StudioHub the hub has
+ * already signed the person in, and signing out is the hub's too.
  */
 
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import { api, onSessionEnded, setCsrfToken, type AuthStatus, type Session } from './api';
-import { StudioBridge } from './bridge';
-import { resetMembers, startRouteReporting } from './hooks';
+import { resetMembers } from './hooks';
 import { Login } from './pages/Login';
 import { Setup } from './pages/Setup';
 import { Shell } from './pages/Shell';
@@ -24,6 +24,8 @@ type State =
 export function App() {
   const [state, setState] = useState<State>({ kind: 'loading' });
 
+  const [hub, setHub] = useState(false);
+
   const signedIn = useCallback((session: Session) => {
     setCsrfToken(session.csrf_token);
     resetMembers();
@@ -37,13 +39,11 @@ export function App() {
 
   useEffect(() => {
     onSessionEnded(signedOut);
-    startRouteReporting();
-    StudioBridge.on('navigate', (payload) => {
-      if (typeof payload.route === 'string') navigate(payload.route);
-    });
     api<AuthStatus>('/auth/status')
       .then((status) => {
-        if (status.setup_required) setState({ kind: 'setup' });
+        setHub(Boolean(status.hub));
+        if (status.hub && !status.user) setState({ kind: 'error', message: 'Open Contact from StudioHub.' });
+        else if (status.setup_required) setState({ kind: 'setup' });
         else if (status.user) signedIn(status.user);
         else setState({ kind: 'login' });
       })
@@ -65,11 +65,15 @@ export function App() {
       return <Login onDone={signedIn} />;
     case 'app': {
       const signOut = async () => {
+        if (hub) {
+          location.assign('/'); // behind StudioHub, signing out is the hub's: its bar has the button
+          return;
+        }
         await api('/auth/logout', 'POST').catch(() => undefined);
         signedOut();
       };
       return (
-        <SessionContext.Provider value={{ session: state.session, signOut, updateUser: signedIn }}>
+        <SessionContext.Provider value={{ session: state.session, signOut, updateUser: signedIn, hub }}>
           <Shell />
         </SessionContext.Provider>
       );

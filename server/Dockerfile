@@ -29,6 +29,6 @@ VOLUME ["/data"]
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
-  CMD python -c "import os, urllib.request; b=os.environ.get('CONTACT_BASE_PATH','/').strip('/'); urllib.request.urlopen('http://127.0.0.1:8080/' + (b + '/' if b else '') + 'api/v1/health')"
+  CMD python -c "import os, urllib.request; b=(os.environ.get('STUDIO_BASE_PATH','/contact') if os.environ.get('STUDIO_HUB') else os.environ.get('CONTACT_BASE_PATH','/')).strip('/'); urllib.request.urlopen('http://127.0.0.1:8080/' + (b + '/' if b else '') + 'api/v1/health')"
 
 CMD ["contact", "serve", "--host", "0.0.0.0", "--port", "8080"]

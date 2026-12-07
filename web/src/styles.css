@@ -153,7 +153,8 @@ a.brand--link:hover .brand__accent { text-decoration: underline; }
 
 /* ---- Signed-in layout -------------------------------------------------- */
 
-.shell { display: flex; flex-direction: column; min-height: 100vh; }
+/* Behind StudioHub its bar takes --studiohub-bar at the top of the page (unset otherwise). */
+.shell { display: flex; flex-direction: column; min-height: calc(100vh - var(--studiohub-bar, 0px)); }
 
 /* The app bar: logo, sections, setup reminder and account, across the top of every screen. */
 .app-bar {
@@ -388,7 +389,7 @@ textarea.code {
 
 /* The bars and any notices take what they need; the panels and preview always fill the
    rest of the window's height, whatever is in them. */
-.editor { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+.editor { display: flex; flex-direction: column; height: calc(100vh - var(--studiohub-bar, 0px)); height: calc(100dvh - var(--studiohub-bar, 0px)); overflow: hidden; }
 .editor > * { flex: none; }
 .editor > .editor__body { flex: 1 1 auto; }
 
@@ -630,7 +631,6 @@ details.guide p, details.guide li { font-size: 14px; }
 
 /* Inside a StudioHub tab the hub draws the logo, app switcher and account; the app bar
    keeps only the sections, and sits flush under the hub's tab bar. */
-.app-bar--embedded { padding-top: 6px; padding-bottom: 6px; }
 .app-bar__account { font-size: 14px; font-weight: 600; color: var(--ui-muted); padding: 6px 11px; }
 
 .pre { white-space: pre-wrap; }

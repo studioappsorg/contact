@@ -2,15 +2,14 @@
  * The app bar across the top of every signed-in screen: the logo, every section, the account
  * switcher and your login. Everything is one click away.
  *
- * Inside a StudioHub tab the hub shows the logo, app switcher, sign-out and light/dark toggle,
- * so only the sections remain here.
+ * Behind StudioHub the hub's bar sits above it, with the app switcher, who's signed in and
+ * Sign out, so here there's no login link, account switcher or Log out.
  */
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, type Session } from './api';
-import { useEmbedded } from './hooks';
 import { Link, navigate, usePath } from './router';
-import { useIsOwner, useSession } from './session';
+import { useHub, useIsOwner, useSession } from './session';
 import { useTheme } from './theme';
 import { GlobalSearch } from './search';
 
@@ -37,7 +36,7 @@ export const HOME = '/today';
 export function Brand({ link = false }: { link?: boolean }) {
   const mark = (
     <>
-      ◉ <span class="brand__accent">Client</span>Studio
+      ◉ <span class="brand__accent">Contact</span>
     </>
   );
   return link ? <Link href={HOME} class="brand brand--link">{mark}</Link> : <div class="brand">{mark}</div>;
@@ -47,12 +46,12 @@ export function AppBar() {
   const path = usePath();
   const { session, signOut } = useSession();
   const owner = useIsOwner();
-  const embedded = useEmbedded();
+  const hub = useHub();
   const current = (href: string) => path === href || path.startsWith(`${href}/`);
 
   return (
-    <header class={`app-bar${embedded ? ' app-bar--embedded' : ''}`}>
-      {!embedded && <Brand link />}
+    <header class="app-bar">
+      <Brand link />
       <nav aria-label="Main" class="app-bar__nav">
         {NAV.filter((item) => owner || !item.owners).map((item) => (
           <Link key={item.href} href={item.href} class={`app-bar__link${current(item.href) ? ' is-active' : ''}`}
@@ -64,17 +63,17 @@ export function AppBar() {
       <GlobalSearch />
       <div class="app-bar__user">
         <AccountMenu />
-        {!embedded && (
-          <>
-            <Link href="/account" class={`app-bar__link${path === '/account' ? ' is-active' : ''}`}
-                  aria-current={path === '/account' ? 'page' : undefined}>
-              {session.user.name || session.user.email}
-            </Link>
-            <ThemeToggle />
-            <button type="button" class="app-bar__link app-bar__button" onClick={() => void signOut()}>
-              Log out
-            </button>
-          </>
+        {!hub && (
+          <Link href="/account" class={`app-bar__link${path === '/account' ? ' is-active' : ''}`}
+                aria-current={path === '/account' ? 'page' : undefined}>
+            {session.user.name || session.user.email}
+          </Link>
+        )}
+        <ThemeToggle />
+        {!hub && (
+          <button type="button" class="app-bar__link app-bar__button" onClick={() => void signOut()}>
+            Log out
+          </button>
         )}
       </div>
     </header>
@@ -94,7 +93,7 @@ function ThemeToggle() {
 
 /** The open account, and a menu to switch to another (or, for the administrator, to see all). */
 function AccountMenu() {
-  const { session, updateUser } = useSession();
+  const { session, updateUser, hub } = useSession();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -110,7 +109,7 @@ function AccountMenu() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', escape); };
   }, [open]);
 
-  if (session.accounts.length < 2 && !session.user.is_admin) {
+  if (hub || (session.accounts.length < 2 && !session.user.is_admin)) {
     return session.account ? <span class="app-bar__account" title="Your account">{session.account.name}</span> : null;
   }
 

@@ -1,8 +1,7 @@
 /**
  * A small client-side router: the address bar is the state. The server answers every app
  * path with index.html, so links, reloads and bookmarks all work. Paths used in the app
- * ("/people/per_1") don't include the base path; the router adds it. Inside a StudioHub tab
- * the "?embed=hub" marker is kept on every address, so a reload stays embedded.
+ * ("/people/per_1") don't include the base path; the router adds it.
  */
 
 import type { ComponentChildren } from 'preact';
@@ -12,9 +11,6 @@ import { fromUrl, toUrl } from './base';
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 window.addEventListener('popstate', notify);
-
-/** Query parameters the hub puts on the address, kept as the app navigates. */
-const KEEP = ['embed'];
 
 type LeaveGuard = () => Promise<unknown> | void;
 let leaveGuard: LeaveGuard | null = null;
@@ -27,25 +23,10 @@ export function onLeave(guard: LeaveGuard): () => void {
   };
 }
 
-/** The real address for an app path, keeping the hub's markers. */
+/** The real address for an app path. */
 export function href(to: string): string {
   const [pathPart, query = ''] = to.split('?', 2) as [string, string?];
-  const params = new URLSearchParams(query);
-  const current = new URLSearchParams(location.search);
-  for (const key of KEEP) {
-    const value = current.get(key);
-    if (value && !params.has(key)) params.set(key, value);
-  }
-  const search = params.toString();
-  return toUrl(pathPart) + (search ? `?${search}` : '');
-}
-
-/** The current app path with its query, e.g. "/people?q=jane". */
-export function currentPath(): string {
-  const params = new URLSearchParams(location.search);
-  for (const key of [...KEEP, 'theme']) params.delete(key);
-  const search = params.toString();
-  return fromUrl(location.pathname) + (search ? `?${search}` : '');
+  return toUrl(pathPart) + (query ? `?${query}` : '');
 }
 
 /** Go to `to` within the app, once any `onLeave` guard has finished. */
@@ -65,7 +46,7 @@ export function navigate(to: string, { replace = false } = {}): void {
     .finally(go);
 }
 
-/** Subscribe to route changes (used by the StudioHub bridge). */
+/** Subscribe to route changes. */
 export function onRouteChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => {

@@ -46,7 +46,7 @@ one started, then committed and tagged (`v0.1.0` … `v1.0.0`).
 
 | What | Until then |
 | --- | --- |
-| StudioHub sign-in | Contact uses its own login. The hub tab bridge (title, badge, theme, navigate) is in place. |
+| StudioHub sign-in | Behind StudioHub (`STUDIO_HUB=on`) the hub signs people in; on its own Contact uses its own login. See `Contact-StudioHub-Plan.md` (C2). |
 | Campaign Series (S1–S5 in `Campaign-Series-design.md`) | Sequence steps that hand over to a Series wait, saying "This Campaign doesn't have Series yet." Series needs scheduling. |
 | Campaign pushing events | Contact pulls unsubscribes, bounces and complaints every 5 minutes, and pushes its own every minute. |
 | Ledger, Forms, Timekeeper | Their side is to send `POST /api/v1/events` (with an API key) and to listen to webhooks. Contact's side is done and tested. |

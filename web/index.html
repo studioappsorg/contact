@@ -11,11 +11,8 @@
     try {
       var theme = null, saved = /(?:^|;\s*)cs_pref_theme=([^;]*)/.exec(document.cookie);
       try { theme = JSON.parse(decodeURIComponent(saved ? saved[1] : 'null')); } catch (e) {}
-      var hubTheme = /[?&]theme=(light|dark)/.exec(location.search);
-      if (hubTheme) theme = hubTheme[1];
       if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       document.documentElement.dataset.theme = theme;
-      if (/[?&]embed=hub/.test(location.search) && window.top !== window.self) document.documentElement.dataset.embedded = 'hub';
     } catch (e) {}
   </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">

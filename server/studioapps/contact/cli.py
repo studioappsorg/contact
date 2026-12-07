@@ -64,6 +64,9 @@ def _backup(args: argparse.Namespace) -> int:
     from .backup import install_archive
 
     settings = Settings.from_env()
+    if settings.hub:
+        print("Behind StudioHub, StudioHub backs up each account's folder (its Backups page).", file=sys.stderr)
+        return 1
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     target = Path(args.path) if args.path else settings.backup_dir / f"contact-install-{stamp}.tar.gz"
     print(install_archive(settings, target))
@@ -77,6 +80,9 @@ def _restore(args: argparse.Namespace) -> int:
     from .backup import BackupProblem, restore_install
 
     settings = Settings.from_env()
+    if settings.hub:
+        print("Behind StudioHub, restore an account from StudioHub's backups.", file=sys.stderr)
+        return 1
     try:
         restore_install(settings, Path(args.path))
     except (BackupProblem, OSError) as exc:
@@ -137,12 +143,17 @@ def _reset_password(args: argparse.Namespace) -> int:
     from .schemas import normalise_email
 
     settings = Settings.from_env()
+    if settings.hub:
+        print("Behind StudioHub, people sign in and reset passwords in StudioHub.", file=sys.stderr)
+        return 1
     migrate(settings)
     conn = connect(settings.database_path)
     password = secrets.token_urlsafe(12)
     try:
         with transaction(conn):
-            row = conn.execute("SELECT id FROM users WHERE email = ?", (normalise_email(args.email),)).fetchone()
+            row = conn.execute(
+                "SELECT id FROM users WHERE email = ? AND hub_user_id IS NULL", (normalise_email(args.email),)
+            ).fetchone()
             if row:
                 conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(password), row["id"]))
                 end_other_sessions(conn, row["id"], None)

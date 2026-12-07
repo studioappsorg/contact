@@ -78,11 +78,14 @@ def session_me(main: sqlite3.Connection, token: str) -> dict[str, Any]:
 
 
 @router.get("/status", summary="Is setup needed, and who is logged in?")
-def status(conn: MainDb, cs_session: SessionCookie = None) -> dict[str, Any]:
-    """Public. The web app calls this first to choose between the setup, login and main screens."""
+def status(request: Request, conn: MainDb, cs_session: SessionCookie = None) -> dict[str, Any]:
+    """Public. The web app calls this first to choose between the setup, login and main screens.
+    Behind StudioHub (`hub`) there's no setup or login here: the hub signs people in."""
+    app: Settings = request.app.state.settings
     session = accounts.load_session(conn, cs_session) if cs_session else None
     return {
-        "setup_required": accounts.user_count(conn) == 0,
+        "setup_required": not app.hub and accounts.user_count(conn) == 0,
+        "hub": app.hub,
         "user": me_for(conn, session.user_id, session.csrf_token, session.account_id) if session else None,
     }
 

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **Behind StudioHub** (`STUDIO_HUB=on`, C2): the hub signs people in and names the account on
+  every request, and Contact believes its `X-Studio-*` headers only from the gateway
+  (`STUDIO_GATEWAY_IPS`). Each hub account is an account here with the hub's id, its data in
+  the hub's account folder, `<data>/<account>/contact/`; logins, sessions and API keys are in
+  `<data>/_apps/contact/`. People arrive with the hub's role (Owner, or Member, a user here);
+  there's no login, Log out, password or account switching, and Users is read-only. The hub's
+  calls at `/_studio/` (manifest, health, provision, people, sessions, sync, Home figures,
+  moving logins over) are checked against its signing keys. The website enquiry form and API
+  keys still work with nobody signed in, each only in its own account. The worker goes through
+  every account in turn, and stops for one the hub switches Contact off for.
+- The StudioHub bar (`/_hub/bar.js`) replaces the tab bridge (`studio-bridge`), which is gone.
+- The same email can belong to people in two hub accounts (main database migration 002).
+  The install's own logins are still one per email.
+- Fixed: the app bar still said ClientStudio.
+
 ## 0.1.0
 
 - First release as **Contact** (formerly ClientStudio). Versions restart at 0.1.0: the

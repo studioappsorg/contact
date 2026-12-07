@@ -62,10 +62,28 @@ Before pushing, run the task **check: everything (as on GitHub)**.
 | `CONTACT_TRUSTED_PROXIES` | `127.0.0.1` | Proxies whose forwarded client addresses are trusted |
 | `CONTACT_ALLOW_PRIVATE_WEBHOOKS` | `0` | `1` lets webhooks call private addresses (for testing on your own machine) |
 
+### Behind StudioHub
+
+StudioHub runs Contact with these set, and Contact then shows no login screen of its own:
+the hub signs people in, adds and removes them, and gives them their role (Owner or Member).
+
+| Variable | |
+|---|---|
+| `STUDIO_HUB` | `on` |
+| `STUDIO_BASE_PATH` | `/contact` (used instead of `CONTACT_BASE_PATH`) |
+| `STUDIO_GATEWAY_IPS` | The shared Caddy's addresses: the only ones whose `X-Studio-*` headers count |
+| `STUDIO_HUB_URL` | The hub's internal address, for its signing keys and its list of people |
+| `STUDIO_APP_CREDENTIAL` | Contact's credential for the hub's API |
+
+`CONTACT_DATA_DIR` is then the hub's data folder. Each hub account's data is in its own folder,
+`<data>/<account>/contact/` (its database and backups); logins, sessions and API keys are in
+`<data>/_apps/contact/`. On a hosted hub `CONTACT_BASE_URL` holds `{account}`, e.g.
+`https://{account}.getstudioapps.com`. Without `STUDIO_HUB` Contact runs on its own as before.
+
 ## Design
 
-See `docs/`: the CRM design, the iteration plan, and the StudioHub tabs and Campaign Series
-designs it works with.
+See `docs/`: the CRM design, the iteration plan, the StudioHub plan (C0–C4) and the Campaign
+Series design it works with.
 
 ## Licence
 

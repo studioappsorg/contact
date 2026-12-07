@@ -3,6 +3,7 @@
 Any path that isn't an API address and isn't a file in the build gets `index.html`, so the
 app's own routes (/people/…) work on reload and from bookmarks. The page is told where the
 app lives (its base path, "/" or "/contact/"), so it works standalone and beside StudioHub.
+Behind StudioHub the page also loads the hub's bar, /_hub/bar.js.
 """
 
 from __future__ import annotations
@@ -32,6 +33,9 @@ def _index(settings: Settings) -> Response:
         return HTMLResponse(_NOT_BUILT)
     base = html.escape(settings.base_path, quote=True)
     page = index.read_text(encoding="utf-8").replace("%BASE%", base)
+    if settings.hub:
+        # StudioHub's bar (switching apps, search, signing out), served by the hub on this host.
+        page = page.replace("</head>", '  <script src="/_hub/bar.js" defer></script>\n</head>', 1)
     return HTMLResponse(page, headers={"Cache-Control": "no-cache", "Content-Security-Policy": _policy(page, settings)})
 
 
