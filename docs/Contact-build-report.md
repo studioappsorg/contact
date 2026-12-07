@@ -31,8 +31,8 @@ one started, then committed and tagged (`v0.1.0` … `v1.0.0`).
   `CONTACT_ALLOW_PRIVATE_WEBHOOKS=1` turns the check off for testing.
 - **Account restores** copy the backup into the live database with SQLite's online backup
   API. Files are not swapped under open connections. What was there is saved first.
-- **The installer image** is `ghcr.io/gmelh/contact:1`, matching Campaign. If the
-  repository lives under a different owner, change `DEFAULT_IMAGE` in `install/install.sh`.
+- **The installer image** is `ghcr.io/studioappsorg/contact:latest` until 1.0 (since C3; the
+  ClientStudio installer asked for a `:1` tag under the old owner).
 
 ## Not tested here
 
