@@ -107,8 +107,10 @@ ok "contact create-api-key makes a working key"
 contact backup >"$WORK/out.log" 2>&1 || { cat "$WORK/out.log"; bad "backup failed"; }
 backup_file=$(find "$DIR/backups" -name 'contact-*.tar.gz' | head -n 1)
 [ -n "$backup_file" ] || bad "no backup in $DIR/backups"
-tar -tzf "$backup_file" | grep -q '^contact.db$' || bad "the backup has no logins database"
-tar -tzf "$backup_file" | grep -q '^accounts/acc_.*/contact.db$' || bad "the backup has no account database"
+# Listed once: with pipefail, `tar | grep -q` fails when grep stops tar early.
+listing=$(tar -tzf "$backup_file")
+grep -q '^contact.db$' <<<"$listing" || bad "the backup has no logins database"
+grep -q '^accounts/acc_.*/contact.db$' <<<"$listing" || bad "the backup has no account database"
 ok "a backup holds the logins and every account"
 after=$(key_of after)
 echo restore | contact restore "$backup_file" >"$WORK/out.log" 2>&1 || { tail -20 "$WORK/out.log"; bad "restore failed"; }
