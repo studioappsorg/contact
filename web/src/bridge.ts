@@ -17,11 +17,11 @@ type HubEvent = 'theme' | 'navigate' | 'visibility' | 'embedded';
 type Handler = (payload: Record<string, unknown>) => void;
 
 const APP_PATHS: Record<string, string> = {
-  clients: '/clients/',
+  contact: '/contact/',
   mail: '/mail/',
   ledger: '/ledger/',
   forms: '/forms/',
-  booking: '/booking/',
+  timekeeper: '/timekeeper/',
 };
 
 const candidate =
@@ -31,7 +31,7 @@ const candidate =
 
 let embedded = candidate; // provisional until the handshake settles, so the hub chrome never flashes
 let tabId: string | null = null;
-let appId = 'clients';
+let appId = 'contact';
 let dirty = false;
 let started = false;
 const handlers = new Map<HubEvent, Set<Handler>>();

@@ -6,11 +6,11 @@ services:
       context: .
       dockerfile: server/Dockerfile
     ports:
-      - "8090:8090"
+      - "8080:8080"
     environment:
-      CLIENTSTUDIO_BASE_URL: http://localhost:8090
-      # Beside StudioHub the app lives under /clients/:
-      # CLIENTSTUDIO_BASE_PATH: /clients/
+      CONTACT_BASE_URL: http://localhost:8080
+      # Beside StudioHub the app lives under /contact/:
+      # CONTACT_BASE_PATH: /contact/
     volumes:
       - data:/data
 

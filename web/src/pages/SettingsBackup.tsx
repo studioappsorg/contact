@@ -28,7 +28,7 @@ export function BackupCard() {
   return (
     <section class="card form-card">
       <h2>Backups</h2>
-      <p class="muted small">A backup holds everything in this account: people, organisations, deals, tasks, sequences and settings. Keep one somewhere safe now and then. (Whoever runs the server can back up every account with <code>clientstudio backup</code>.)</p>
+      <p class="muted small">A backup holds everything in this account: people, organisations, deals, tasks, sequences and settings. Keep one somewhere safe now and then. (Whoever runs the server can back up every account with <code>contact backup</code>.)</p>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <div><a class="btn" href={apiUrl('/backup')} download>Download a backup</a></div>
       <label class="field"><span>Restore from a backup</span>

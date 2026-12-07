@@ -79,7 +79,7 @@ def test_system_events(client: TestClient, auth: dict[str, str], person: Make) -
     assert subjects == [
         "Contact permissions: Do not email on",
         "Stage changed to Client",
-        "Added to ClientStudio (manual)",
+        "Added to Contact (manual)",
     ]
 
 

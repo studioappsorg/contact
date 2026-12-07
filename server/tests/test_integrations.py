@@ -11,9 +11,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from clientstudio import events, integrations
-from clientstudio.config import Settings
-from clientstudio.db import connect
+from studioapps.contact import events, integrations
+from studioapps.contact.config import Settings
+from studioapps.contact.db import connect
 
 from .conftest import default_account, login
 
@@ -47,12 +47,12 @@ def test_form_submission_creates_and_dedupes(client: TestClient, auth: dict[str,
     assert p["consent"]["marketing_consent"] == "granted"
     item = client.get(f"/api/v1/people/{p['id']}/timeline?types=external", headers=auth).json()["data"][0]
     assert item["subject"] == "Filled in a form: Quote request" and item["source_app"] == "forms"
-    assert item["source_url"] == "/forms/quote/submissions/1" and item["user_name"] == "FormStudio"
+    assert item["source_url"] == "/forms/quote/submissions/1" and item["user_name"] == "Forms"
     # A later event from someone known fills blanks but doesn't duplicate them
     event(
         client,
         auth,
-        source_app="booking",
+        source_app="timekeeper",
         type="booking.created",
         id="bk_1",
         title="Consultation 2pm",
@@ -79,7 +79,7 @@ def test_mail_events_restrict(client: TestClient, auth: dict[str, str], person: 
     )
     c = client.get(f"/api/v1/people/{p['id']}/consent", headers=auth).json()
     assert c["do_not_email"] is True and c["marketing_consent"] == "withdrawn"
-    assert c["history"][0]["origin"] == "mailstudio" and "unsubscribed" in c["history"][0]["source"].lower()
+    assert c["history"][0]["origin"] == "campaign" and "unsubscribed" in c["history"][0]["source"].lower()
     ignored = event(
         client,
         auth,
@@ -226,11 +226,11 @@ def test_webhooks_signed_and_retried(client: TestClient, settings: Settings, mon
 
 
 # ---------------------------------------------------------------------------
-# MailStudio, for real (its app runs in-process)
+# Campaign, for real (its app runs in-process)
 
 
 class Bridge(httpx.BaseTransport):
-    """Hands requests to an app's TestClient (so ClientStudio talks to a real MailStudio in-process)."""
+    """Hands requests to an app's TestClient (so Contact talks to a real Campaign in-process)."""
 
     def __init__(self, app_client: TestClient) -> None:
         self.app_client = app_client
@@ -242,28 +242,28 @@ class Bridge(httpx.BaseTransport):
 
 
 @pytest.fixture
-def mailstudio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, dict[str, str], str]]:
-    mailstudio_app = pytest.importorskip("mailstudio.app")
-    from mailstudio import tenancy as ms_tenancy
-    from mailstudio.auth import create_key, parse_scopes
-    from mailstudio.config import Settings as MsSettings
-    from mailstudio.db import connect as ms_connect
-    from mailstudio.db import transaction as ms_transaction
+def campaign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, dict[str, str], str]]:
+    campaign_app = pytest.importorskip("studioapps.campaign.app")
+    from studioapps.campaign import tenancy as ms_tenancy
+    from studioapps.campaign.auth import create_key, parse_scopes
+    from studioapps.campaign.config import Settings as MsSettings
+    from studioapps.campaign.db import connect as ms_connect
+    from studioapps.campaign.db import transaction as ms_transaction
 
-    ms_settings = MsSettings(data_dir=tmp_path / "mailstudio")
-    with TestClient(mailstudio_app.create_app(ms_settings)) as ms:
+    ms_settings = MsSettings(data_dir=tmp_path / "campaign")
+    with TestClient(campaign_app.create_app(ms_settings)) as ms:
         main = ms_connect(ms_settings.database_path)
         account_id = ms_tenancy.create(ms_settings, main, "Acme mail", None)
         with ms_transaction(main):
-            key = create_key(main, account_id, "ClientStudio", parse_scopes("read write"))
+            key = create_key(main, account_id, "Contact", parse_scopes("read write"))
         main.close()
         headers = {"Authorization": f"Bearer {key.token}"}
         monkeypatch.setattr(integrations, "transport", Bridge(ms))
         yield ms, headers, key.token
 
 
-def test_mailstudio_sync(client: TestClient, mailstudio: Any) -> None:
-    ms, ms_auth, token = mailstudio
+def test_campaign_sync(client: TestClient, campaign: Any) -> None:
+    ms, ms_auth, token = campaign
     csrf = {"X-CSRF-Token": login(client)}
     news = ms.post("/api/v1/lists", json={"name": "Newsletter"}, headers=ms_auth).json()
     r = client.put("/api/v1/integrations/mail", json={"base_url": "http://testserver", "api_key": token}, headers=csrf)
@@ -286,7 +286,7 @@ def test_mailstudio_sync(client: TestClient, mailstudio: Any) -> None:
         json={"mail_list_id": news["id"], "mail_list_name": "Newsletter", "tag": "news"},
         headers=csrf,
     )
-    # Dan asks not to be emailed here → suppressed in MailStudio
+    # Dan asks not to be emailed here → suppressed in Campaign
     client.put(f"/api/v1/people/{dan}/consent", json={"do_not_email": True, "source": "Phoned"}, headers=csrf)
     result = client.post("/api/v1/integrations/mail/sync", headers=csrf).json()
     assert result["pushed"] == 1 and next(iter(result["lists"].values())) == [2, 0]
@@ -294,11 +294,11 @@ def test_mailstudio_sync(client: TestClient, mailstudio: Any) -> None:
     members = ms.get(f"/api/v1/lists/{news['id']}/members", headers=ms_auth).json()["data"]
     assert sorted(m["email"] for m in members) == ["ann@example.com", "cara@example.com"]
 
-    # Ann loses the tag → unsubscribed there. Cara unsubscribes in MailStudio → do-not-email here.
+    # Ann loses the tag → unsubscribed there. Cara unsubscribes in Campaign → do-not-email here.
     client.patch(f"/api/v1/people/{ann}", json={"tags": []}, headers=csrf)
     cara_ms = next(m for m in members if m["email"] == "cara@example.com")
     ms.post(f"/api/v1/lists/{news['id']}/members/{cara_ms['id']}/unsubscribe", headers=ms_auth)
-    # Bob bounces in MailStudio (a suppression made there)
+    # Bob bounces in Campaign (a suppression made there)
     ms.post("/api/v1/suppressions", json={"email": "bob@example.com", "detail": "Mailbox full"}, headers=ms_auth)
     result = client.post("/api/v1/integrations/mail/sync", headers=csrf).json()
     assert result["pulled"] == 2
@@ -309,14 +309,14 @@ def test_mailstudio_sync(client: TestClient, mailstudio: Any) -> None:
     assert statuses == {"ann@example.com": "unsubscribed", "cara@example.com": "unsubscribed"}
     cara_consent = client.get(f"/api/v1/people/{cara}/consent").json()
     assert cara_consent["do_not_email"] is True and cara_consent["marketing_consent"] == "withdrawn"
-    assert cara_consent["history"][0]["origin"] == "mailstudio"
+    assert cara_consent["history"][0]["origin"] == "campaign"
     assert client.get(f"/api/v1/people/{bob}/consent").json()["do_not_email"] is True
     # Nothing new: a sync changes nothing ("no" already recorded)
     again = client.post("/api/v1/integrations/mail/sync", headers=csrf).json()
     assert again["pulled"] == 0
     # Cara is now do-not-email, so she's taken off the list too (already unsubscribed: fine)
     assert client.get("/api/v1/list-links").json()["data"][0]["members"] == 0
-    # Ann's unsubscribe was ClientStudio's doing, not hers: she's still fine to email here
+    # Ann's unsubscribe was Contact's doing, not hers: she's still fine to email here
     assert client.get(f"/api/v1/people/{ann}/consent").json()["do_not_email"] is False
     # ...and when she's tagged again she goes back on the list
     client.patch(f"/api/v1/people/{ann}", json={"tags": ["news"]}, headers=csrf)
@@ -326,8 +326,8 @@ def test_mailstudio_sync(client: TestClient, mailstudio: Any) -> None:
     _ = bob
 
 
-def test_series_step_without_mailstudio_series(client: TestClient, mailstudio: Any, fake_smtp: Any) -> None:
-    _, _, token = mailstudio
+def test_series_step_without_campaign_series(client: TestClient, campaign: Any, fake_smtp: Any) -> None:
+    _, _, token = campaign
     csrf = {"X-CSRF-Token": login(client)}
     client.put("/api/v1/integrations/mail", json={"base_url": "http://testserver", "api_key": token}, headers=csrf)
     seq = client.post("/api/v1/sequences", json={"name": "Taster"}, headers=csrf).json()
@@ -363,7 +363,7 @@ def test_website_enquiry(client: TestClient, settings: Settings) -> None:
         client.put("/api/v1/settings/website", json={"allowed_origins": ["mydomain.com"]}, headers=csrf).status_code
         == 422
     )
-    path = site["enquiry_url"].replace("http://localhost:8090", "")
+    path = site["enquiry_url"].replace("http://localhost:8080", "")
     body = {
         "name": "Jane Smith",
         "email": "jane@example.com",

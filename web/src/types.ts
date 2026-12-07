@@ -1,4 +1,4 @@
-/** Shapes returned by the ClientStudio API (the parts the web app uses). */
+/** Shapes returned by the Contact API (the parts the web app uses). */
 
 export interface User {
   id: string;

@@ -10,18 +10,18 @@ interface Link { id: string; mail_list_id: string; mail_list_name: string; tag: 
 interface Hook { id: string; url: string; events: string[]; active: boolean; deliveries: { pending: number; sent: number; failed: number } }
 interface Rule { id: string; source_app: string; event_type: string; match: string; stage_id: string | null; tags: string[]; sequence_id: string | null }
 
-const NAMES: Record<string, string> = { mail: 'MailStudio', ledger: 'LedgerStudio', forms: 'FormStudio', booking: 'BookingStudio', website: 'Your website' };
+const NAMES: Record<string, string> = { mail: 'Campaign', ledger: 'Ledger', forms: 'Forms', timekeeper: 'Timekeeper', website: 'Your website' };
 
 export function StudioAppsCard() {
   const [result, reload] = useLoad(() => api<{ data: Connection[] }>('/integrations'));
   return (
     <section class="card form-card">
       <h2>Studio apps</h2>
-      <p class="muted small">ClientStudio keeps everyone's contacts, and the other apps tell it what happens. Give each app an API key (below, under API keys) so it can send events here.</p>
+      <p class="muted small">Contact holds the people for all the Studio apps, and the other apps tell it what happens. Give each app an API key (below, under API keys) so it can send events here.</p>
       <Loading result={result}>{() => result.state === 'ready' && (
         <>
           <MailConnection current={result.data.data.find((c) => c.app === 'mail')!} onSaved={reload} />
-          <p class="muted small">LedgerStudio, FormStudio and BookingStudio send events to <code>/api/v1/events</code> with an API key from here; they can also look people up and hear about changes through webhooks.</p>
+          <p class="muted small">Ledger, Forms and Timekeeper send events to <code>/api/v1/events</code> with an API key from here; they can also look people up and hear about changes through webhooks.</p>
         </>
       )}</Loading>
     </section>
@@ -49,19 +49,19 @@ function MailConnection({ current, onSaved }: { current: Connection; onSaved: ()
   });
   const sync = async () => {
     const r = await api<{ error?: string; pushed?: number; pulled?: number }>('/integrations/mail/sync', 'POST');
-    setMessage(r.error ? { tone: 'error', text: r.error } : { tone: 'success', text: `Synced: ${r.pushed ?? 0} sent to MailStudio, ${r.pulled ?? 0} brought back.` });
+    setMessage(r.error ? { tone: 'error', text: r.error } : { tone: 'success', text: `Synced: ${r.pushed ?? 0} sent to Campaign, ${r.pulled ?? 0} brought back.` });
     onSaved();
   };
   return (
     <form class="inset" onSubmit={save.onSubmit}>
-      <strong>MailStudio</strong>
+      <strong>Campaign</strong>
       <p class="muted small">Do-not-email here suppresses them there; unsubscribes, bounces and spam reports there become do-not-email here. “No” always wins. Checked every minute.</p>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       {current.last_error && !message && <Notice tone="error">Last sync: {current.last_error}</Notice>}
       <div class="form-grid">
-        <Field label="MailStudio address" value={url} onValue={setUrl} placeholder="https://studio.mydomain.com/mail" />
-        <Field label="MailStudio API key" type="password" value={key} onValue={setKey} autoComplete="off"
-               hint={current.key_set ? 'Saved. Paste a new one to change it.' : 'Make one in MailStudio: Settings → API keys (read and write).'} />
+        <Field label="Campaign address" value={url} onValue={setUrl} placeholder="https://studio.mydomain.com/mail" />
+        <Field label="Campaign API key" type="password" value={key} onValue={setKey} autoComplete="off"
+               hint={current.key_set ? 'Saved. Paste a new one to change it.' : 'Make one in Campaign: Settings → API keys (read and write).'} />
       </div>
       <div class="actions">
         <Button type="submit" variant="primary" busy={save.busy}>{current.key_set ? 'Save and check' : 'Connect'}</Button>
@@ -94,7 +94,7 @@ function ListLinks({ lists }: { lists: Array<{ id: string; name: string }> }) {
   return (
     <div class="list-links">
       <strong class="small">Linked lists</strong>
-      <p class="muted small">Everyone with the tag (or in the saved filter) who agreed to marketing is kept on the MailStudio list.</p>
+      <p class="muted small">Everyone with the tag (or in the saved filter) who agreed to marketing is kept on the Campaign list.</p>
       {result.state === 'ready' && result.data.data.map((l) => (
         <div key={l.id} class="row-actions list-link">
           <span class="small">{l.tag ? <>Tag <span class="tag">{l.tag}</span></> : <>Filter “{filters.state === 'ready' ? filters.data.data.find((f) => f.id === l.filter_id)?.name : ''}”</>} → <strong>{l.mail_list_name}</strong> · {l.members} on it{l.last_error ? ` · ${l.last_error}` : ''}</span>
@@ -103,8 +103,8 @@ function ListLinks({ lists }: { lists: Array<{ id: string; name: string }> }) {
       ))}
       {error && <Notice tone="error">{error}</Notice>}
       <div class="add-row">
-        <select value={listId} onChange={(e) => setListId(e.currentTarget.value)} aria-label="MailStudio list">
-          <option value="">{lists.length ? 'MailStudio list…' : 'No lists yet (check the connection)'}</option>
+        <select value={listId} onChange={(e) => setListId(e.currentTarget.value)} aria-label="Campaign list">
+          <option value="">{lists.length ? 'Campaign list…' : 'No lists yet (check the connection)'}</option>
           {lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
         <input value={tag} onInput={(e) => { setTag(e.currentTarget.value); setFilterId(''); }} placeholder="tag" aria-label="Tag" />
@@ -223,9 +223,9 @@ document.getElementById('enquiry').addEventListener('submit', async (e) => {
 }
 
 const EVENT_TYPES: Array<[string, string]> = [
-  ['forms|form.submitted', 'FormStudio: a form is filled in'], ['website|form.submitted', 'Website: an enquiry arrives'],
-  ['booking|booking.created', 'BookingStudio: an appointment is booked'], ['ledger|ledger.quote_created', 'LedgerStudio: a quote is made'],
-  ['ledger|ledger.invoice_paid', 'LedgerStudio: an invoice is paid'], ['mail|series.completed', 'MailStudio: a series is finished'],
+  ['forms|form.submitted', 'Forms: a form is filled in'], ['website|form.submitted', 'Website: an enquiry arrives'],
+  ['timekeeper|booking.created', 'Timekeeper: an appointment is booked'], ['ledger|ledger.quote_created', 'Ledger: a quote is made'],
+  ['ledger|ledger.invoice_paid', 'Ledger: an invoice is paid'], ['mail|series.completed', 'Campaign: a series is finished'],
 ];
 
 export function RulesCard({ stages }: { stages: Stage[] }) {

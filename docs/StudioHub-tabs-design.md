@@ -26,7 +26,7 @@ Every app **must still work standalone** at its own address. Embedding is a mode
 ├─────────────────────────────────────────────────────────────┤
 │ <iframe src="/ledger/?embed=hub">  (active, visible)        │
 │ <iframe src="/mail/?embed=hub">    (hidden, still loaded)   │
-│ <iframe src="/clients/?embed=hub">     (hidden, still loaded)   │
+│ <iframe src="/contact/?embed=hub">     (hidden, still loaded)   │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -46,11 +46,11 @@ Tabs depend on the hub and the apps sharing **one origin**. Then the session coo
 | Path | Serves |
 |---|---|
 | `/` | StudioHub sign-in, then the hub shell |
-| `/mail/` | MailStudio |
-| `/ledger/` | LedgerStudio |
-| `/forms/` | FormStudio |
-| `/booking/` | BookingStudio |
-| `/clients/` | ClientStudio |
+| `/mail/` | Campaign |
+| `/ledger/` | Ledger |
+| `/forms/` | Forms |
+| `/booking/` | Timekeeper |
+| `/contact/` | Contact |
 
 - **Hosted:** `mycompany.getstudioapps.com/<app>`. This is already decided.
 - **Self-hosted:** the hub and apps live on **`studio.<domain>`** (e.g. `studio.mydomain.com/<app>`). The shared Caddy edge (`studioapps` / edge.sh) routes each path to the app's container.
@@ -90,7 +90,7 @@ If the handshake fails, the app falls back to standalone mode. A copied URL neve
 | Light/dark toggle | Shown | Hidden; follows the hub |
 | Page `<title>` | Browser tab | Sent to the hub as the tab label |
 
-The MailStudio UI principle (everything visible, one top toolbar) still holds inside a tab. Only the hub-level items move up into the hub.
+The Campaign UI principle (everything visible, one top toolbar) still holds inside a tab. Only the hub-level items move up into the hub.
 
 ### 4.3 Per-app checklist
 1. Runs under a path prefix (§3.1).
@@ -108,7 +108,7 @@ The MailStudio UI principle (everything visible, one top toolbar) still holds in
 ### 5.1 Tabs
 - **A tab** is `{ id, appId, route, title, icon, badge, dirty, loaded }`.
 - **New tabs** open from the **+** launcher, which shows the apps the user can access, the same list as the hub dashboard.
-- **Same app twice:** allowed. Useful for two LedgerStudio entities or two CRM contacts side by side. The label shows the app plus context, e.g. "Ledger · Acme".
+- **Same app twice:** allowed. Useful for two Ledger entities or two CRM contacts side by side. The label shows the app plus context, e.g. "Ledger · Acme".
 - **Reorder** by dragging; **close** with ✕ or middle-click.
 - **Closing a dirty tab** (the app has reported unsaved changes) asks for confirmation first.
 - **Overflow:** tabs shrink to a minimum width, then scroll, with a "more tabs" list at the right.
@@ -222,16 +222,16 @@ The hub uses the matching host side, `StudioBridge.host`, in the same package.
 
 | Step | Contents |
 |---|---|
-| T1 | Shared Caddy path routing for the hub plus MailStudio under one hostname; MailStudio runs under `/mail/` |
+| T1 | Shared Caddy path routing for the hub plus Campaign under one hostname; Campaign runs under `/mail/` |
 | T2 | `studio-bridge.js` (app and host sides), handshake, embedded detection, security headers |
 | T3 | Hub shell: tab bar, launcher, open/close/switch, hidden-but-loaded iframes, theme sync |
-| T4 | MailStudio embedded mode: chrome hiding, title/route/dirty reporting. **End-to-end milestone** |
+| T4 | Campaign embedded mode: chrome hiding, title/route/dirty reporting. **End-to-end milestone** |
 | T5 | Hub URL sync and deep links, saved and lazily restored sessions |
 | T6 | Cross-app `app:open`, badges, keyboard forwarding, dirty-close confirm |
 | T7 | Memory limit and unloading, phone layout |
-| T8 | Roll out to LedgerStudio, FormStudio, BookingStudio, then CRM, using the §4.3 checklist |
+| T8 | Roll out to Ledger, Forms, Timekeeper, then CRM, using the §4.3 checklist |
 
-This matches the existing priority: get StudioHub working end to end with MailStudio first.
+This matches the existing priority: get StudioHub working end to end with Campaign first.
 
 ---
 

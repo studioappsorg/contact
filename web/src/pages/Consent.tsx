@@ -74,7 +74,7 @@ export function ConsentCard({ personId, onChange }: { personId: string; onChange
                 <ul class="plain-list">
                   {result.data.history.map((h, i) => (
                     <li key={i} class="small">
-                      <span><strong>{LABELS[h.field]}: {h.value}</strong> — {h.source}{h.origin !== 'clientstudio' ? ` (${h.origin})` : ''}</span>
+                      <span><strong>{LABELS[h.field]}: {h.value}</strong> — {h.source}{h.origin !== 'contact' ? ` (${h.origin})` : ''}</span>
                       <span class="muted">{h.user_name} · {formatDate(h.at)}</span>
                     </li>
                   ))}

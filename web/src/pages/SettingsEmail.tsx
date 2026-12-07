@@ -1,4 +1,4 @@
-/** Settings: the mail server ClientStudio sends through (digests now; client email from 0.7). */
+/** Settings: the mail server Contact sends through (digests now; client email from 0.7). */
 
 import { useState } from 'preact/hooks';
 import { api, type SmtpSettings } from '../api';
@@ -32,7 +32,7 @@ function EmailForm({ initial, onSaved }: { initial: SmtpSettings; onSaved: () =>
   return (
     <form class="card form-card" onSubmit={save.onSubmit}>
       <h2>Email sending</h2>
-      <p class="muted small">The mail server ClientStudio sends through: daily digests now, and email to clients from your own address later. Any SMTP service works (your email provider, Postmark, Mailgun, SMTP2GO, AuthSMTP…).</p>
+      <p class="muted small">The mail server Contact sends through: daily digests now, and email to clients from your own address later. Any SMTP service works (your email provider, Postmark, Mailgun, SMTP2GO, AuthSMTP…).</p>
       {save.error && <Notice tone="error">{save.error}</Notice>}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <div class="form-grid">

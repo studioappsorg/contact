@@ -1,0 +1,124 @@
+"""Application factory."""
+
+from __future__ import annotations
+
+import logging
+import threading
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi.responses import RedirectResponse
+
+from . import __version__, errors, jobs, web
+from .accounts import LoginThrottle
+from .api import (
+    accounts,
+    activities,
+    auth,
+    backups,
+    data,
+    deals,
+    email,
+    guide,
+    integrations,
+    keys,
+    model,
+    organisations,
+    people,
+    sequences,
+    settings,
+    system,
+    tasks,
+    users,
+)
+from .config import Settings
+from .db import migrate
+
+log = logging.getLogger("contact")
+
+# Routers for features, in the order they appear in the API docs.
+FEATURES = [
+    system,
+    guide,
+    auth,
+    accounts,
+    users,
+    keys,
+    settings,
+    backups,
+    email,
+    tasks,
+    sequences,
+    data,
+    people,
+    organisations,
+    deals,
+    activities,
+    model,
+    integrations,
+]
+
+
+def create_app(config: Settings | None = None) -> FastAPI:
+    config = config or Settings.from_env()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        applied = migrate(config)
+        if applied:
+            log.info("Applied migrations: %s", ", ".join(applied))
+        stop = threading.Event()
+        thread = None
+        if config.run_worker:
+            from .worker import Worker
+
+            thread = threading.Thread(target=Worker(config).run, args=(stop,), name="cs-worker", daemon=True)
+            thread.start()
+        yield
+        stop.set()
+        if thread is not None:
+            thread.join(timeout=30)
+
+    prefix = config.prefix
+    app = FastAPI(
+        title="Contact API",
+        version=__version__,
+        summary="A simple, self-hosted CRM. Part of Studio Apps.",
+        lifespan=lifespan,
+        openapi_url=f"{prefix}/api/v1/openapi.json",
+        docs_url=f"{prefix}/api/docs",
+        redoc_url=None,
+    )
+    app.state.settings = config
+    app.state.jobs = [job.name for job in jobs.JOBS]
+    app.state.login_throttle = LoginThrottle()
+    errors.install(app)
+
+    frame_policy = f"frame-ancestors {config.frame_ancestors}"
+    frame_option = "SAMEORIGIN" if config.frame_ancestors == "'self'" else None
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        response = await call_next(request)
+        # Only StudioHub on the same host may show Contact in a tab (no clickjacking).
+        response.headers.setdefault("Content-Security-Policy", frame_policy)
+        if frame_option:
+            response.headers.setdefault("X-Frame-Options", frame_option)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        return response
+
+    v1 = APIRouter(prefix=f"{prefix}/api/v1")
+    for module in FEATURES:
+        v1.include_router(module.router)
+    app.include_router(v1)
+    app.include_router(integrations.public, prefix=prefix)
+    if prefix:
+
+        @app.get(prefix, include_in_schema=False)
+        def to_base() -> RedirectResponse:
+            return RedirectResponse(config.base_path)
+
+    app.include_router(web.router, prefix=prefix)  # last: it answers every other GET with the web app
+    return app

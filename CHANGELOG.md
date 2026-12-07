@@ -7,6 +7,14 @@
   history.
 - Releases start from the browser: Actions → Release → Run workflow, on `main`, with the
   version. The release creates its own tag.
+- Renamed throughout: the `studioapps.contact` package (`studioapps-contact`), the `contact`
+  command, `CONTACT_*` settings, `contact.db`, and `/contact/` beside StudioHub. The other
+  apps go by their new names: Campaign, Ledger, Forms and Timekeeper (app key `timekeeper`,
+  formerly `booking`). Consent changes from Campaign are recorded as `campaign`.
+- The app listens on port 8080 in its container, like the other Studio apps.
+- F5 in VS Code works on a fresh copy, on a Mac or Windows: it sets up `.venv` and the web
+  app's packages when needed, runs the server on port 8130 and rebuilds the web app as you
+  save.
 
 ## ClientStudio history (never released)
 

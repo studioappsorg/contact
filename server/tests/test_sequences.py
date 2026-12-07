@@ -6,10 +6,10 @@ from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 
-from clientstudio import imapsync
-from clientstudio.config import Settings
-from clientstudio.db import connect, transaction
-from clientstudio.repositories import sequences
+from studioapps.contact import imapsync
+from studioapps.contact.config import Settings
+from studioapps.contact.db import connect, transaction
+from studioapps.contact.repositories import sequences
 
 from .conftest import login
 
@@ -24,7 +24,7 @@ ACCOUNT = {
 
 
 def account_conn(settings: Settings) -> Any:
-    from clientstudio import tenancy
+    from studioapps.contact import tenancy
 
     return connect(tenancy.places(settings)[0].database_path)
 

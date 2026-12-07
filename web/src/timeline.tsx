@@ -15,7 +15,7 @@ const FILTERS: Array<[string, string]> = [
   ['task', 'Tasks'], ['external', 'Other apps'], ['system', 'Changes'],
 ];
 const APP_NAMES: Record<string, string> = {
-  mail: 'MailStudio', ledger: 'LedgerStudio', forms: 'FormStudio', booking: 'BookingStudio',
+  mail: 'Campaign', ledger: 'Ledger', forms: 'Forms', timekeeper: 'Timekeeper',
 };
 
 export interface TimelineLinks {

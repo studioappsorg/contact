@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from clientstudio.config import Settings
+from studioapps.contact.config import Settings
 
 from .conftest import login
 
@@ -26,7 +26,7 @@ def test_account_backup_and_restore(client: TestClient, settings: Settings) -> N
     archive = r.content
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         manifest = json.loads(tar.extractfile("MANIFEST.json").read())  # type: ignore[union-attr]
-    assert manifest["format"] == "clientstudio-account" and manifest["schema"] >= 10
+    assert manifest["format"] == "contact-account" and manifest["schema"] >= 10
     client.post("/api/v1/people", json={"first_name": "Bob"}, headers=csrf)
     assert _names(client) == ["Ann", "Bob"]
 
@@ -36,7 +36,7 @@ def test_account_backup_and_restore(client: TestClient, settings: Settings) -> N
     assert (settings.backup_dir / done.json()["saved_as"]).is_file()
     # Not a backup, or someone else's
     bad = client.post("/api/v1/restore", files={"file": ("x.tar.gz", b"nope")}, headers=csrf)
-    assert bad.status_code == 422 and "isn't a ClientStudio backup" in bad.json()["detail"]
+    assert bad.status_code == 422 and "isn't a Contact backup" in bad.json()["detail"]
     other = io.BytesIO()
     with tarfile.open(fileobj=other, mode="w:gz") as tar, tarfile.open(fileobj=io.BytesIO(archive)) as src:
         for m in src.getmembers():
@@ -61,7 +61,7 @@ def test_restore_older_backup_is_brought_up_to_date(client: TestClient, settings
     with tarfile.open(fileobj=out, mode="w:gz") as tar, tarfile.open(fileobj=io.BytesIO(archive)) as src:
         for m in src.getmembers():
             data = src.extractfile(m).read()  # type: ignore[union-attr]
-            if m.name == "clientstudio.db":
+            if m.name == "contact.db":
                 path = settings.data_dir / "old.db"
                 path.write_bytes(data)
                 db = sqlite3.connect(path)
@@ -82,27 +82,25 @@ def test_restore_older_backup_is_brought_up_to_date(client: TestClient, settings
 def test_install_backup_command(client: TestClient, settings: Settings, tmp_path: Path) -> None:
     csrf = {"X-CSRF-Token": login(client)}
     client.post("/api/v1/people", json={"first_name": "Ann"}, headers=csrf)
-    env = {"CLIENTSTUDIO_DATA_DIR": str(settings.data_dir), "PATH": "/usr/bin:/bin"}
+    env = {"CONTACT_DATA_DIR": str(settings.data_dir), "PATH": "/usr/bin:/bin"}
     target = tmp_path / "all.tar.gz"
     run = subprocess.run(
-        [sys.executable, "-m", "clientstudio.cli", "backup", str(target)], env=env, capture_output=True, text=True
+        [sys.executable, "-m", "studioapps.contact.cli", "backup", str(target)], env=env, capture_output=True, text=True
     )
     assert run.returncode == 0, run.stderr
     with tarfile.open(target) as tar:
         names = tar.getnames()
-    assert "clientstudio.db" in names and any(
-        n.endswith("/clientstudio.db") and n.startswith("accounts/") for n in names
-    )
+    assert "contact.db" in names and any(n.endswith("/contact.db") and n.startswith("accounts/") for n in names)
     fresh = tmp_path / "fresh"
     run = subprocess.run(
-        [sys.executable, "-m", "clientstudio.cli", "restore", str(target)],
-        env=env | {"CLIENTSTUDIO_DATA_DIR": str(fresh)},
+        [sys.executable, "-m", "studioapps.contact.cli", "restore", str(target)],
+        env=env | {"CONTACT_DATA_DIR": str(fresh)},
         capture_output=True,
         text=True,
     )
     assert run.returncode == 0, run.stderr
     with TestClient(
-        __import__("clientstudio.app", fromlist=["create_app"]).create_app(Settings(data_dir=fresh))
+        __import__("studioapps.contact.app", fromlist=["create_app"]).create_app(Settings(data_dir=fresh))
     ) as again:
         r = again.post("/api/v1/auth/login", json={"email": "owner@example.com", "password": "correct horse battery"})
         assert r.status_code == 200, r.text
@@ -111,9 +109,9 @@ def test_install_backup_command(client: TestClient, settings: Settings, tmp_path
 
 def test_reset_password_command(client: TestClient, settings: Settings) -> None:
     login(client)
-    env = {"CLIENTSTUDIO_DATA_DIR": str(settings.data_dir), "PATH": "/usr/bin:/bin"}
+    env = {"CONTACT_DATA_DIR": str(settings.data_dir), "PATH": "/usr/bin:/bin"}
     run = subprocess.run(
-        [sys.executable, "-m", "clientstudio.cli", "reset-password", "--email", "Owner@Example.com"],
+        [sys.executable, "-m", "studioapps.contact.cli", "reset-password", "--email", "Owner@Example.com"],
         env=env,
         capture_output=True,
         text=True,

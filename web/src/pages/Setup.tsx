@@ -16,7 +16,7 @@ export function Setup({ onDone }: { onDone: (session: Session) => void }) {
     <main class="auth">
       <form class="card auth__card" onSubmit={onSubmit}>
         <Brand />
-        <h1>Set up ClientStudio</h1>
+        <h1>Set up Contact</h1>
         <p class="muted">You'll be the administrator of this install and the owner of its first account.</p>
         {error && <Notice tone="error">{error}</Notice>}
         <Field label="Your name" value={name} onValue={setName} required autoComplete="name" />
