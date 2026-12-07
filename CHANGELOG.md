@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - **Behind StudioHub** (`STUDIO_HUB=on`, C2): the hub signs people in and names the account on
   every request, and Contact believes its `X-Studio-*` headers only from the gateway
