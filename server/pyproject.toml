@@ -1,6 +1,6 @@
 [project]
 name = "studioapps-contact"
-version = "0.2.0"
+version = "0.3.0"
 description = "A simple, self-hosted CRM for small businesses. Part of Studio Apps."
 readme = "README.md"
 license = "MIT"

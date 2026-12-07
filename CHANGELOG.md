@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - CI checks every address against studio-checks, as the other apps do.
 - **Shared business settings** (C5). Behind StudioHub, the business name, time zone, currency,
