@@ -16,6 +16,13 @@
 - The same email can belong to people in two hub accounts (main database migration 002).
   The install's own logins are still one per email.
 - Fixed: the app bar still said ClientStudio.
+- **New installer** (C3), like the other Studio apps': Contact runs behind the server's shared
+  Caddy (studio-edge, pinned by its SHA-256) in `/opt/studioapps/contact`, so other Studio apps
+  can share the server. It replaces ClientStudio's installer, with its own Caddy, the
+  `--shared` `/opt/studio` setup and the `:1` image tag (which a 0.x release doesn't have):
+  it runs `ghcr.io/studioappsorg/contact:latest`. The `contact` command on the server backs up
+  and restores every account, lists them and makes API keys. `install/server-test.sh` runs
+  the real installer in CI.
 
 ## 0.1.0
 

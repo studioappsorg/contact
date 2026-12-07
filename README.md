@@ -32,7 +32,8 @@ On an Ubuntu or Debian server:
 curl -fsSL https://getstudioapps.com/contact | sudo bash
 ```
 
-On its own address, or beside the other Studio apps at `/contact/`. See
+It runs on its own address behind the server's shared Caddy, which other Studio apps can share.
+With the other apps behind one sign-in, add it from StudioHub instead. See
 [install/README.md](install/README.md).
 
 ## Develop

@@ -1,103 +1,59 @@
 # Installing Contact
 
-On a fresh Ubuntu or Debian server (1 GB of memory is plenty):
+On a fresh Ubuntu or Debian server (a $5–6 a month VPS is plenty), with a domain or subdomain
+(for example `crm.yourbusiness.com`) whose A record points at the server:
 
 ```sh
-curl -fsSL https://contact.getstudioapps.com/install.sh | sudo bash
+curl -fsSL https://getstudioapps.com/contact | sudo bash
 ```
 
-It installs Docker if needed, starts Contact behind [Caddy](https://caddyserver.com)
-(which gets and renews the HTTPS certificate), and tells you where to create your account.
-Open the address straight away: the first person to open it becomes the owner.
+It asks for the address, then installs Docker and the server's shared Caddy (the `studioapps`
+command, from [studio-edge](https://github.com/studioappsorg/studio-edge)), which holds ports 80
+and 443 and gets and renews each Studio app's HTTPS certificate. Contact runs behind it, in
+`/opt/studioapps/contact`, so other Studio apps can share the server. It also adds a `contact`
+command and a daily backup. Open the address: the first person to set it up becomes its
+administrator and the owner of its first account.
 
-## Two ways to run it
+Run it again any time to change the address or repair an install; your data is kept.
 
-**On its own address**, such as `clients.yourbusiness.com`. In your domain's DNS settings
-add an **A record** for it with the server's IP address, then run the installer.
+To run Contact with the other Studio apps behind one sign-in, install
+[StudioHub](https://getstudioapps.com/hub) instead and add Contact from Account > Apps.
 
-**Beside the other Studio apps**, at `studio.yourbusiness.com/contact/`. All the Studio apps
-on one server share one address and one Caddy, in `/opt/studio`, which is what lets
-StudioHub show them in tabs. Run the installer with `--shared`. If `/opt/studio` is already
-there (another Studio app made it), the installer uses it without being asked.
-
-```
-/opt/studio/
-  .env          the shared address (STUDIO_DOMAIN)
-  compose.yml   Caddy, on the "studio" Docker network
-  Caddyfile     the address; it imports each app's route from apps/
-  apps/         one route per app: contact.caddy sends /contact/* to Contact
-```
-
-The first Studio app installed writes `/opt/studio`; the others only add their own file in
-`apps/`, join the `studio` network and reload Caddy. Your website (or StudioHub) answers
-everything else on the address once it's installed.
-
-## Day to day
-
-| Command | What it does |
-| --- | --- |
-| `contact status` | Is it running? |
-| `contact update` | Back up, get the latest 1.x version, restart. The databases are migrated automatically. |
-| `contact backup` | Back up everything (logins and every account) to `/opt/contact/backups` (also runs daily; two weeks are kept) |
-| `contact restore FILE` | Put an install backup back (asks first, and backs up the current data before replacing it) |
-| `contact logs [app]` | Follow the logs |
-| `contact reset-password EMAIL` | For someone who's locked out |
-| `contact create-api-key NAME [ACCOUNT]` | A key for the API, e.g. for Ledger or your website |
-| `contact accounts` | The accounts on this install |
-
-Owners can also download a backup of their own account, and restore one, in
-**Settings → Backups**.
-
-Copy `/opt/contact/backups` off the server now and then (or turn on your hosting
-provider's snapshots): a backup on the same server doesn't help if the server is lost.
-
-## What's where
+## The `contact` command
 
 ```
-/opt/contact/
-  .env          your address, base path and the image version (edit, then `contact restart`)
-  compose.yml   Contact (and Caddy, when it's on its own address); rewritten by the installer
-  Caddyfile     HTTPS settings, when it's on its own address
-  data/         logins (contact.db) and each account's data (accounts/)
-  backups/      daily backups
+contact status                     Is it running? And what the shared Caddy serves
+contact logs [app|caddy|access]    Follow the app's log, the shared Caddy's, or the access log
+contact update                     Get the latest version (backs up first)
+contact backup                     Back up every account now (daily backups keep two weeks)
+contact restore FILE               Put a backup back
+contact restart                    After editing .env
+contact reset-password EMAIL       For someone who's locked out
+contact accounts                   List the accounts on this install
+contact create-api-key NAME [ACCOUNT]
+                                   An API key, e.g. for Forms or Timekeeper to send people here
+contact uninstall                  Stop it and take its site off the shared Caddy (data kept)
 ```
+
+The shared Caddy has its own command: `studioapps sites`, `studioapps edge status`.
+
+Owners can also download a backup of their own account, or restore one, in Settings → Backups.
 
 ## Options
 
-```sh
-curl -fsSL https://contact.getstudioapps.com/install.sh | sudo bash -s -- --domain contact.example.com --email you@example.com --yes
-```
+`--domain`, `--email` (for the certificate), `--dir` (default `/opt/studioapps/contact`),
+`--image`, `--edge-script FILE` (the shared Caddy's script from a file), `--caddy-extra TEXT`
+(extra lines for Contact's site), `--yes` (no questions), `--skip-dns-check`, `--dry-run`
+(write the files only).
 
-`--domain`, `--email` (for certificate notices), `--dir`, `--image`, `--yes` (no questions),
-`--shared` or `--standalone`, `--studio-dir`, `--skip-dns-check`, `--dry-run` (write the
-files only). Running the installer again keeps your data and settings.
+## Testing the installer
 
-## For maintainers
-
-### Releasing
-
-1. Set the version in `server/pyproject.toml`, `server/studioapps/contact/__init__.py` and
-   `web/package.json`, add it to `CHANGELOG.md`, and merge to `main`.
-2. In GitHub: **Actions → Release → Run workflow**, on `main`, with the version (e.g. `0.2.0`).
-   The release creates the tag `v0.2.0` on that commit. Pushing a `v0.2.0` tag yourself starts
-   the same workflow.
-
-The workflow first checks the version matches the code and isn't released yet.
-The release workflow runs the checks, builds the image for amd64 and arm64 and pushes it to
-`ghcr.io/<owner>/contact` (tags `1.0.0`, `1.0`, `latest` and, from 1.0, `1`). The
-installer runs `:1`, so a future 2.0 never arrives through `contact update` by surprise.
-If the repository's owner isn't `gmelh`, change `DEFAULT_IMAGE` in `install.sh` to match.
-The first time, make the package public: GitHub → Packages → contact → Package settings.
-
-### contact.getstudioapps.com
-
-Serve `install/install.sh` at `/install.sh` as plain text (upload it again for each
-release, or redirect to the newest GitHub release's copy). Check after uploading:
+`install/server-test.sh` runs the real installer against Docker and the shared Caddy on a
+throwaway machine (it takes over ports 80 and 443): a fresh install, setting it up, backup and
+restore, running it again, sharing the server with another app, uninstalling, and something
+else holding port 443. CI runs it on every pull request.
 
 ```sh
-curl -fsSL https://contact.getstudioapps.com/install.sh | grep -c $'\r'   # must print 0
-curl -fsSL https://contact.getstudioapps.com/install.sh | bash -s -- --dry-run --dir /tmp/cs-test --domain contact.example.com
+docker build -f server/Dockerfile -t contact-test .
+sudo install/server-test.sh --image contact-test --i-understand
 ```
-
-Whoever controls that address controls what runs as root on every new install, so keep the
-hosting account locked down.
