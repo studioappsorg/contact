@@ -82,10 +82,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: bash -n install/install.sh
-      - run: shellcheck -S warning install/install.sh
-      - name: Dry runs (own address, then beside the other Studio apps)
+      - run: shellcheck install/install.sh install/server-test.sh
+      - name: Installer dry run, as people run it (piped into bash; writes the files, starts nothing)
         run: |
-          bash install/install.sh --dry-run --yes --domain contact.example.com --dir /tmp/a/cs --studio-dir /tmp/a/studio
-          bash install/install.sh --dry-run --yes --shared --domain studio.example.com --dir /tmp/b/cs --studio-dir /tmp/b/studio
-          test -f /tmp/a/cs/Caddyfile && test -f /tmp/b/studio/apps/contact.caddy
+          bash install/install.sh --dry-run --dir "$RUNNER_TEMP/ct" --domain contact.example.com --yes < /dev/null
+          bash -n "$RUNNER_TEMP/ct/contact"
+          shellcheck "$RUNNER_TEMP/ct/contact"
+          grep -q 'CONTACT_TRUSTED_PROXIES: "172.31.250.2"' "$RUNNER_TEMP/ct/compose.yml"
+          grep -q "aliases: \[contact-app\]" "$RUNNER_TEMP/ct/compose.yml"
+          grep -q 'image: ${CONTACT_IMAGE}' "$RUNNER_TEMP/ct/compose.yml"
+          grep -q '^CONTACT_IMAGE=ghcr.io/studioappsorg/contact:latest$' "$RUNNER_TEMP/ct/.env"
+          if grep -q "^  caddy:" "$RUNNER_TEMP/ct/compose.yml"; then echo "::error::compose.yml has its own Caddy"; exit 1; fi
+          grep -q "reverse_proxy contact-app:8080" "$RUNNER_TEMP/ct/contact.caddy"
+          docker network create studioapps
+          docker compose --project-directory "$RUNNER_TEMP/ct" config --quiet
+      - name: The pinned shared Caddy script is published, byte for byte
+        run: |
+          version=$(sed -n 's/^EDGE_VERSION="\(.*\)"$/\1/p' install/install.sh)
+          sum=$(sed -n 's/^EDGE_SHA256="\(.*\)"$/\1/p' install/install.sh)
+          curl -fsSL "https://github.com/studioappsorg/studio-edge/releases/download/v$version/edge-$version.sh" -o edge.sh
+          echo "$sum  edge.sh" | sha256sum -c -
+
+  server-test:
+    # The real installer on a throwaway machine (this runner): Docker, the shared Caddy on
+    # ports 80 and 443, a fresh install, backup and restore, a second run, another app beside
+    # it, uninstalling, and something else holding port 443.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -q -f server/Dockerfile -t contact-test .
+      - run: docker pull -q caddy:2.10
+      - run: sudo install/server-test.sh --image contact-test --i-understand
