@@ -23,8 +23,8 @@ one started, then committed and tagged (`v0.1.0` … `v1.0.0`).
   installed creates it. Campaign, Ledger and the others need the same `--shared`
   option in their installers to join it.
 - **Dark theme blue.** White text on the family's dark-theme blue (`#3b7dd8`) fails WCAG
-  contrast. Contact uses `#2f6cc4` for buttons in the dark theme, and keeps
-  `#3b7dd8` for hover. The other apps have the same problem and could take the same fix.
+  contrast. Contact uses `#2f6cc4` for buttons in the dark theme, and since 0.3.0 `#3573cc`
+  for hover (`#3b7dd8` failed there too). The other apps have the same problem and could take the same fix.
 - **Webhooks can't call private addresses** (localhost, 10.x, 192.168.x and so on), so an
   account owner can't use "Test" to probe the server's own network. The Campaign
   connection is exempt, because on a shared server it usually is localhost.
@@ -46,10 +46,23 @@ one started, then committed and tagged (`v0.1.0` … `v1.0.0`).
 
 | What | Until then |
 | --- | --- |
-| StudioHub sign-in | Behind StudioHub (`STUDIO_HUB=on`) the hub signs people in; on its own Contact uses its own login. See `Contact-StudioHub-Plan.md` (C2). |
+| StudioHub sign-in | Behind StudioHub (`STUDIO_HUB=on`) the hub signs people in; on its own Contact uses its own login. See `Contact-StudioHub-Plan.md` (C2–C8). |
 | Campaign Series (S1–S5 in `Campaign-Series-design.md`) | Sequence steps that hand over to a Series wait, saying "This Campaign doesn't have Series yet." Series needs scheduling. |
 | Campaign pushing events | Contact pulls unsubscribes, bounces and complaints every 5 minutes, and pushes its own every minute. |
 | Ledger, Forms, Timekeeper | Their side is to send `POST /api/v1/events` (with an API key) and to listen to webhooks. Contact's side is done and tested. |
+
+## Since 1.0
+
+ClientStudio 1.0 became Contact 0.1.0 on 7 Dec 2026, and versions restarted.
+
+| Release | What changed |
+| --- | --- |
+| 0.1.0 | Renamed throughout |
+| 0.2.0 | Runs behind StudioHub; the shared Caddy installer, which CI now runs for real |
+| 0.3.0 | Business settings from StudioHub, needs attention and search, events, actions for automations |
+
+At 0.3.0: 172 server tests and 10 tests behind a real StudioHub pass. axe finds no WCAG A or AA
+issues on 13 screens, in light and dark, with a main button hovered.
 
 ## Files outside the repository used for testing
 

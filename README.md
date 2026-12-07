@@ -76,6 +76,11 @@ the hub signs people in, adds and removes them, and gives them their role (Owner
 | `STUDIO_HUB_URL` | The hub's internal address, for its signing keys and its list of people |
 | `STUDIO_APP_CREDENTIAL` | Contact's credential for the hub's API |
 
+Contact also uses the hub's Business settings (name, time zone, date format, role names), sends
+its daily digests through it, shows its tasks and emails to check in the hub's left panel, and
+answers the hub's search. It reports what happens for the hub's activity feed, and automations
+can add, find, note, tag and suppress people in it.
+
 `CONTACT_DATA_DIR` is then the hub's data folder. Each hub account's data is in its own folder,
 `<data>/<account>/contact/` (its database and backups); logins, sessions and API keys are in
 `<data>/_apps/contact/`. On a hosted hub `CONTACT_BASE_URL` holds `{account}`, e.g.
@@ -83,7 +88,7 @@ the hub signs people in, adds and removes them, and gives them their role (Owner
 
 ## Design
 
-See `docs/`: the CRM design, the iteration plan, the StudioHub plan (C0–C4) and the Campaign
+See `docs/`: the CRM design, the iteration plan, the StudioHub plan (C0–C10) and the Campaign
 Series design it works with.
 
 ## Licence

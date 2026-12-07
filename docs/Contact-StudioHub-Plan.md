@@ -1,6 +1,6 @@
 # Contact — repository and StudioHub module plan
 
-Version 0.4 · 7 Dec 2026
+Version 0.5 · 7 Dec 2026
 
 ClientStudio 0.1–1.0 was built on 27 Nov 2026 (FastAPI, SQLite, Preact). That was before the
 December renames, the shared Caddy (studio-edge), the `studioapps.*` namespace package, GHCR under
@@ -109,7 +109,7 @@ its own** (STUDIO_HUB unset), as every Studio app must.
 | C6 | Needs attention and search everywhere (hub F4, F5) | The hub's left panel and Ctrl+K show Contact's items, filtered by role | Built 7 Dec |
 | C7 | Events to the hub (hub F4, F6) | Contact's changes show in the hub's activity feed and can trigger automations | Built 7 Dec |
 | C8 | Actions for automations (hub F6, F7, F10) | The hub's automations can upsert, find, note, tag and suppress people in Contact, once per idempotency key | Built 7 Dec |
-| C9 | Tidy-ups | See C9 below | |
+| C9 | Tidy-ups | See C9 below | Built 7 Dec |
 | C10 | Release `v0.3.0` and the catalog | 0.3.0 offered in StudioHub; studio-checks' daily run green | |
 
 ### Before starting
@@ -211,8 +211,8 @@ offers to API keys (`/contacts/upsert`, `/contacts/lookup`, `/events`, tags, act
 | `tag.add` | `contact_id` or `email`, `tags` | `contact_id`, `tags` |
 | `contact.suppress` | `contact_id` or `email`, `reason` | `contact_id` (sets do-not-email) |
 
-- **`contact_id` is Contact's person id** (`per_…`). The hub design's example shows `con_…`;
-  that was before Contact's ids were known. Confirm with Gavin and correct the design doc.
+- **`contact_id` is Contact's person id** (`per_…`). The hub design's example showed `con_…`,
+  from before Contact's ids were known; it's corrected in C9.
 - Changes are made "by automation: <name>" (design §6.3), not by a person: the timeline and
   history say so.
 - A repeated `Idempotency-Key` returns the first result and changes nothing.
@@ -245,6 +245,21 @@ offers to API keys (`/contacts/upsert`, `/contacts/lookup`, `/events`, tags, act
   entry (`catalog/catalog.json`: `version` and `image`).
 - After the merge, studio-checks' **Addresses** workflow (Actions → Run workflow) should be
   green.
+
+### What was decided while building
+
+- **C5:** the hub gives its sending password only to Campaign, so Contact hands its digests to the
+  hub to send. A field the hub leaves blank stays editable in Contact.
+- **C6:** members see every record in Contact, so the hub's search finds the same for members as
+  for owners. Only needs attention differs by role.
+- **C7:** events are saved in the account's database with their change, then sent, rather than
+  sent from memory as Campaign's are, so a restart doesn't lose one. Importing a file doesn't
+  report each person. Webhooks keep `consent.changed`; only the hub's name is
+  `contact.consent_changed`. The Unsubscribe everywhere recipe should check
+  `event.unsubscribed`, because the event also fires when someone agrees to email.
+- **C8:** matching by phone doesn't join two people whose emails differ. Suppressing someone
+  Contact doesn't know succeeds with `found: false`.
+- **C9:** the shared UI kit is left out: no other app uses it yet.
 
 ### Outside this repository (hub F7 and F10, for the hub's own sessions)
 

@@ -48,7 +48,7 @@
   --ui-label: #c2cde2;
   --ui-muted: #9dabc6;
   --ui-accent: #2f6cc4;  /* 1.0: darker than the family blue so white button text passes WCAG AA */
-  --ui-accent-hover: #3b7dd8;
+  --ui-accent-hover: #3573cc;  /* white text passes AA on this too */
   --ui-accent-soft: #25406a;
   --ui-accent-text: #cfe1fb;
   --ui-danger: #f29890;

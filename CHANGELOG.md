@@ -23,6 +23,7 @@
   never overwrites; suppressing only ever restricts.
 - Webhooks' bodies gain `type` and `occurred_at`, StudioHub's names for `event` and
   `created_at`, which stay. Their event names haven't changed.
+- Fixed: in the dark theme, a main button's text was too faint against it while hovered.
 - Fixed: behind StudioHub nobody could reach their mail account, digest or snippets, because
   the whole "Your login" screen was hidden. They're now under **Your email**.
 
