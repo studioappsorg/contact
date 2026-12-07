@@ -1,8 +1,7 @@
-/** Tasks: the add-task form, task rows, the panel on record pages and the hub badge. */
+/** Tasks: the add-task form, task rows and the panel on record pages. */
 
 import { useEffect, useState } from 'preact/hooks';
 import { api, type Task } from './api';
-import { StudioBridge } from './bridge';
 import { PersonPicker } from './components';
 import { memberName, useMembers } from './hooks';
 import { Link } from './router';
@@ -12,20 +11,6 @@ import { Button, Notice, useLoad } from './ui';
 /** Fired whenever a task changes, so badges and lists elsewhere refresh. */
 export const tasksChanged = new EventTarget();
 export const announceTasks = () => tasksChanged.dispatchEvent(new Event('change'));
-
-/** Keeps the StudioHub tab badge showing overdue + due-today tasks for you. */
-export function startTaskBadge(): () => void {
-  const update = () => {
-    void api<{ overdue: number; today: number; drafts: number }>('/tasks/summary')
-      .then((c) => StudioBridge.setBadge(c.overdue + c.today + c.drafts))
-      .catch(() => undefined);
-  };
-  update();
-  const timer = setInterval(update, 60_000);
-  tasksChanged.addEventListener('change', update);
-  const off = StudioBridge.on('embedded', update);
-  return () => { clearInterval(timer); tasksChanged.removeEventListener('change', update); off(); };
-}
 
 export function formatDue(t: Task): string {
   if (!t.due_date) return 'No date';

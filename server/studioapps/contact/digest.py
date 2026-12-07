@@ -74,7 +74,7 @@ def run_account(settings: Settings, main: sqlite3.Connection, account_id: str, a
                 continue
             user = main.execute(
                 "SELECT u.email, u.name FROM users u JOIN account_members m ON m.user_id = u.id"
-                " WHERE u.id = ? AND m.account_id = ?",
+                " WHERE u.id = ? AND m.account_id = ? AND u.active = 1",
                 (row["user_id"], account_id),
             ).fetchone()
             if user is None:
@@ -82,7 +82,7 @@ def run_account(settings: Settings, main: sqlite3.Connection, account_id: str, a
             overdue = tasks.list_tasks(conn, view="overdue", assignee=row["user_id"])
             due = tasks.list_tasks(conn, view="today", assignee=row["user_id"])
             if overdue or due:
-                subject, text, body = build(user["name"] or user["email"], account_name, overdue, due, settings.app_url)
+                subject, text, body = build(user["name"] or user["email"], account_name, overdue, due, where.app_url)
                 message = mailer.Message(to=user["email"], subject=subject, text=text, html=body)
                 try:
                     mailer.send(config, [mailer.build(message, config)])

@@ -14,7 +14,7 @@ from pydantic import EmailStr, Field, HttpUrl
 
 from .. import events, integrations, netguard
 from ..db import connect, now, transaction
-from ..deps import Db, MainDb, OwnerKey, OwnerReadKey, ReadKey, WriteKey
+from ..deps import Db, MainDb, OwnerKey, OwnerReadKey, ReadKey, WriteKey, place_of
 from ..errors import ProblemError, not_found
 from ..ids import new_id
 from ..repositories import inbound, model, people, sequences
@@ -369,9 +369,8 @@ def website_settings(conn: Any) -> WebsiteSettings:
 
 @router.get("/settings/website", summary="Your website's access")
 def get_website(request: Request, conn: Db, who: OwnerReadKey) -> dict[str, Any]:
-    app = request.app.state.settings
     return website_settings(conn).model_dump() | {
-        "enquiry_url": f"{app.app_url}a/{who.account_id}/public/enquiry",
+        "enquiry_url": f"{place_of(request).public_base}/public/enquiry",
     }
 
 
@@ -417,8 +416,9 @@ def _cors(request: Request, origins: list[str]) -> dict[str, str]:
 
 
 def _account_conn(request: Request, main: Any, account_id: str) -> Any:
-    from .. import tenancy
+    from .. import hub, tenancy
 
+    hub.check_account(request.app.state.settings, account_id)
     tenancy.check_open(main, tenancy.account_id_from(account_id))
     return connect(tenancy.place(request.app.state.settings, account_id).database_path)
 

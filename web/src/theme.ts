@@ -5,7 +5,6 @@
  */
 
 import { useEffect } from 'preact/hooks';
-import { StudioBridge } from './bridge';
 import { getPref, hasPref, oneOf, setPref, usePref } from './prefs';
 
 export type Theme = 'light' | 'dark';
@@ -32,14 +31,9 @@ function apply(theme: Theme): void {
 /** At start-up: apply the remembered theme, and follow the computer's setting until one is chosen. */
 export function startTheme(): void {
   migrate();
-  // Inside a StudioHub tab the hub's light/dark toggle is the only one: follow it.
-  StudioBridge.on('theme', (payload) => {
-    if (payload.theme === 'light' || payload.theme === 'dark') apply(payload.theme);
-  });
-  if (StudioBridge.embedded) return;
   apply(getPref(KEY, system(), valid));
   systemQuery().addEventListener('change', () => {
-    if (!hasPref(KEY) && !StudioBridge.embedded) apply(system());
+    if (!hasPref(KEY)) apply(system());
   });
 }
 

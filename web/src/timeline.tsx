@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { tasksChanged } from './tasks';
 import { api, type Activity, type ActivityType } from './api';
-import { StudioBridge } from './bridge';
+import { openApp } from './apps';
 import { Link } from './router';
 import { Button, formatDate, Notice, usePaged } from './ui';
 
@@ -168,7 +168,7 @@ function Entry({ activity: a, showPerson, onChanged, onReply }: {
         ) : a.body && <p class="pre entry__body">{a.body}</p>}
         <div class="entry__meta muted small">
           {a.user_name} · {formatDate(a.occurred_at)}
-          {appName && a.source_url && <> · <button type="button" class="link-btn" onClick={() => StudioBridge.open(a.source_app, a.source_url)}>Open in {appName}</button></>}
+          {appName && a.source_url && <> · <button type="button" class="link-btn" onClick={() => openApp(a.source_app, a.source_url)}>Open in {appName}</button></>}
           {a.type === 'email' && onReply && <> · <button type="button" class="link-btn" onClick={() => onReply(a)}>Reply</button></>}
           {a.editable && !editing && <> · <button type="button" class="link-btn" onClick={() => setEditing(true)}>Edit</button> · <button type="button" class="link-btn" onClick={() => void remove()}>Delete</button></>}
         </div>

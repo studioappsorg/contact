@@ -24,7 +24,7 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import __version__
+from . import __version__, tenancy
 from .config import Settings
 from .db import _migrations, connect, migrate_account
 
@@ -100,7 +100,7 @@ def account_archive(settings: Settings, account_id: str, folder: Path) -> Path:
     """A backup of one account, written into `folder`. Returns its path."""
     with tempfile.TemporaryDirectory(dir=folder) as work:
         stage = Path(work)
-        _copy_database(settings.place(account_id).database_path, stage / "contact.db")
+        _copy_database(tenancy.place(settings, account_id).database_path, stage / "contact.db")
         manifest = {
             "format": ACCOUNT_FORMAT,
             "version": VERSION,
@@ -140,12 +140,13 @@ def restore_account(settings: Settings, account_id: str, archive: Path, live: sq
                 raise BackupProblem("That isn't a Contact account backup.")
             if check.execute("PRAGMA page_size").fetchone()[0] != live.execute("PRAGMA page_size").fetchone()[0]:
                 raise BackupProblem("The backup's database is laid out differently; restore it from the command line.")
-            saved = settings.backup_dir / f"before-restore-{account_id}-{_stamp()}.db"
+            where = tenancy.place(settings, account_id)
+            saved = (where.backup_dir or settings.backup_dir) / f"before-restore-{account_id}-{_stamp()}.db"
             _copy_database(live, saved)
             check.backup(live)
         finally:
             check.close()
-    migrate_account(settings, settings.place(account_id).database_path, account_id)
+    migrate_account(settings, where.database_path, account_id)
     return saved
 
 

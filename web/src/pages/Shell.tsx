@@ -2,11 +2,9 @@
 
 import type { JSX } from 'preact';
 import { useEffect } from 'preact/hooks';
-import { useEmbedded } from '../hooks';
 import { AppBar, HOME } from '../nav';
 import { match, navigate, usePath } from '../router';
-import { useSession } from '../session';
-import { startTaskBadge } from '../tasks';
+import { useHub, useSession } from '../session';
 import { Account } from './Account';
 import { AllAccounts, NoAccount } from './Accounts';
 import { NotFound } from './NotFound';
@@ -51,6 +49,9 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/accounts', () => <AllAccounts />],
 ];
 
+/** Behind StudioHub your name, password and the install's accounts are the hub's. */
+const NOT_BEHIND_HUB = new Set(['/account', '/accounts']);
+
 export function Shell() {
   const { session } = useSession();
   return <AccountScreens key={session.account?.id ?? 'none'} />;
@@ -58,8 +59,7 @@ export function Shell() {
 
 function AccountScreens() {
   const { session } = useSession();
-  useEffect(() => (session.account ? startTaskBadge() : undefined), []);
-  const embedded = useEmbedded();
+  const hub = useHub();
   const rawPath = usePath();
   useEffect(() => {
     if (rawPath === '/') navigate(HOME, { replace: true });
@@ -68,7 +68,7 @@ function AccountScreens() {
 
   let page: JSX.Element | null = null;
   if (!session.account && path !== '/account' && path !== '/accounts') page = <NoAccount />;
-  else {
+  else if (!(hub && NOT_BEHIND_HUB.has(path))) {
     for (const [pattern, render] of ROUTES) {
       const params = match(pattern, path);
       if (params) {
@@ -78,7 +78,7 @@ function AccountScreens() {
     }
   }
   return (
-    <div class={`shell${embedded ? ' shell--embedded' : ''}`}>
+    <div class="shell">
       <AppBar />
       <main class="content">{page ?? <NotFound />}</main>
     </div>

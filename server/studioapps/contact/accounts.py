@@ -85,8 +85,12 @@ def user_count(conn: sqlite3.Connection) -> int:
     return count
 
 
+def new_user_id() -> str:
+    return new_id("user")
+
+
 def create_user(conn: sqlite3.Connection, *, email: str, name: str, password: str, is_admin: bool = False) -> str:
-    user_id = new_id("user")
+    user_id = new_user_id()
     conn.execute(
         "INSERT INTO users (id, email, name, password_hash, is_admin, created_at) VALUES (?, ?, ?, ?, ?, ?)",
         (user_id, email, name, hash_password(password), int(is_admin), now()),
@@ -102,7 +106,9 @@ def public_user(row: sqlite3.Row) -> dict[str, Any]:
 
 
 def authenticate_password(conn: sqlite3.Connection, email: str, password: str) -> sqlite3.Row | None:
-    row: sqlite3.Row | None = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    row: sqlite3.Row | None = conn.execute(
+        "SELECT * FROM users WHERE email = ? AND hub_user_id IS NULL AND active = 1", (email,)
+    ).fetchone()
     if row is None:
         check_password(password, _DUMMY_HASH)
         return None
@@ -113,7 +119,7 @@ def authenticate_password(conn: sqlite3.Connection, email: str, password: str) -
 # Sessions
 
 
-def _token_hash(token: str) -> str:
+def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
@@ -151,7 +157,7 @@ def start_session(conn: sqlite3.Connection, user_id: str) -> str:
         "INSERT INTO sessions (token_hash, user_id, account_id, csrf_token, created_at, expires_at,"
         " last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (
-            _token_hash(token),
+            token_hash(token),
             user_id,
             first_account(conn, user_id),
             secrets.token_urlsafe(24),
@@ -166,7 +172,7 @@ def start_session(conn: sqlite3.Connection, user_id: str) -> str:
 
 def open_account(conn: sqlite3.Connection, token: str, user_id: str, account_id: str | None) -> None:
     """Switch the session to another account (call inside a transaction)."""
-    conn.execute("UPDATE sessions SET account_id = ? WHERE token_hash = ?", (account_id, _token_hash(token)))
+    conn.execute("UPDATE sessions SET account_id = ? WHERE token_hash = ?", (account_id, token_hash(token)))
     if account_id:
         conn.execute("UPDATE users SET last_account_id = ? WHERE id = ?", (account_id, user_id))
 
@@ -176,8 +182,8 @@ def load_session(conn: sqlite3.Connection, token: str) -> Session | None:
     row = conn.execute(
         "SELECT s.token_hash, s.csrf_token, s.expires_at, s.last_seen_at, s.account_id,"
         " u.id, u.name, u.email, u.is_admin"
-        " FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
-        (_token_hash(token),),
+        " FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.active = 1",
+        (token_hash(token),),
     ).fetchone()
     moment = datetime.now(UTC)
     if row is None or datetime.fromisoformat(row["expires_at"]) < moment:
@@ -198,13 +204,13 @@ def load_session(conn: sqlite3.Connection, token: str) -> Session | None:
 
 
 def end_session(conn: sqlite3.Connection, token: str) -> None:
-    conn.execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(token),))
+    conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash(token),))
 
 
 def end_other_sessions(conn: sqlite3.Connection, user_id: str, keep_token: str | None) -> None:
     conn.execute(
         "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
-        (user_id, _token_hash(keep_token) if keep_token else ""),
+        (user_id, token_hash(keep_token) if keep_token else ""),
     )
 
 

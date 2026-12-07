@@ -89,10 +89,10 @@ def _statements(script: str) -> Iterator[str]:
         raise ValueError("Migration ends with an incomplete statement")
 
 
-def _backup(conn: sqlite3.Connection, settings: Settings, label: str) -> Path:
-    settings.backup_dir.mkdir(parents=True, exist_ok=True)
+def _backup(conn: sqlite3.Connection, folder: Path, label: str) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    target = settings.backup_dir / f"before-{label}-{stamp}.db"
+    target = folder / f"before-{label}-{stamp}.db"
     dest = sqlite3.connect(target)
     try:
         conn.backup(dest)
@@ -101,7 +101,9 @@ def _backup(conn: sqlite3.Connection, settings: Settings, label: str) -> Path:
     return target
 
 
-def migrate_database(path: Path, settings: Settings, package: str, label: str) -> list[str]:
+def migrate_database(
+    path: Path, settings: Settings, package: str, label: str, backup_dir: Path | None = None
+) -> list[str]:
     """Apply a database's pending migrations in order, in one transaction. Returns their
     file names. An existing database is copied to the backups folder before anything changes."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -116,8 +118,12 @@ def migrate_database(path: Path, settings: Settings, package: str, label: str) -
         if not pending:
             return []
         if applied:
-            _backup(conn, settings, f"{label}-migration-{pending[0][0]:03d}")
+            _backup(conn, backup_dir or settings.backup_dir, f"{label}-migration-{pending[0][0]:03d}")
 
+        # Foreign keys are off while the scripts run, so a migration can rebuild a table
+        # (SQLite's recommended way to change a column) without cascading deletes; they're
+        # checked before anything is committed.
+        conn.execute("PRAGMA foreign_keys = OFF")
         with transaction(conn):
             # Re-check under the write lock in case another process migrated meanwhile.
             applied = {row[0] for row in conn.execute("SELECT version FROM schema_migrations")}
@@ -132,6 +138,8 @@ def migrate_database(path: Path, settings: Settings, package: str, label: str) -
                     (version, name, now()),
                 )
                 done.append(name)
+            if conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                raise RuntimeError(f"Migrating {path.name} would break its links between tables")
         return done
     finally:
         conn.close()
@@ -142,7 +150,10 @@ def migrate_main(settings: Settings) -> list[str]:
 
 
 def migrate_account(settings: Settings, database_path: Path, account_id: str) -> list[str]:
-    return migrate_database(database_path, settings, "studioapps.contact.migrations", account_id)
+    """An account's database. Behind StudioHub its copy before a migration stays in the
+    account's own folder."""
+    backups = database_path.parent / "backups" if settings.hub else None
+    return migrate_database(database_path, settings, "studioapps.contact.migrations", account_id, backups)
 
 
 def migrate(settings: Settings) -> list[str]:
@@ -150,7 +161,7 @@ def migrate(settings: Settings) -> list[str]:
     Returns what was applied, for the log."""
     from . import tenancy
 
-    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    settings.app_dir.mkdir(parents=True, exist_ok=True)
     done = migrate_main(settings)
     for place in tenancy.places(settings):
         done += [

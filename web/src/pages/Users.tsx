@@ -1,12 +1,13 @@
 import { useState } from 'preact/hooks';
 import { api, type Member } from '../api';
 import { resetMembers, useTitle } from '../hooks';
-import { useIsOwner, useSession } from '../session';
+import { useHub, useIsOwner, useSession } from '../session';
 import { Button, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
 export function Users() {
   useTitle('Users');
-  const owner = useIsOwner();
+  const hub = useHub();
+  const owner = useIsOwner() && !hub; // behind StudioHub, people and roles are changed there
   const { session } = useSession();
   const [result, reload] = useLoad(() => api<{ data: Member[] }>('/users'));
   const [error, setError] = useState<string | null>(null);
@@ -17,13 +18,15 @@ export function Users() {
   };
   return (
     <>
-      <PageHeader title="Users" intro="The people who log in to this account. Owners run Settings and add users." />
+      <PageHeader title="Users" intro={hub
+        ? 'The people who can open Contact in this account. Add people and change their roles in StudioHub.'
+        : 'The people who log in to this account. Owners run Settings and add users.'} />
       {error && <Notice tone="error">{error}</Notice>}
       <Loading result={result}>{() => result.state === 'ready' && (
         <table class="table">
           <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last login</th>{owner && <th><span class="sr-only">Actions</span></th>}</tr></thead>
           <tbody>
-            {result.data.data.map((m) => (
+            {result.data.data.filter((m) => !hub || m.active !== false).map((m) => (
               <tr key={m.id}>
                 <td>{m.name}{m.id === session.user.id && <span class="badge">You</span>}</td>
                 <td>{m.email}</td>
@@ -31,7 +34,7 @@ export function Users() {
                   ? <select value={m.role} aria-label="Role" onChange={(e) => act(() => api(`/users/${m.id}`, 'PATCH', { role: e.currentTarget.value }))}>
                       <option value="user">User</option><option value="owner">Owner</option>
                     </select>
-                  : m.role === 'owner' ? 'Owner' : 'User'}</td>
+                  : m.role === 'owner' ? 'Owner' : hub ? 'Member' : 'User'}</td>
                 <td class="muted small">{formatDate(m.last_login_at)}</td>
                 {owner && <td class="table__actions">{m.id !== session.user.id &&
                   <Button variant="danger" onClick={() => confirm(`Remove ${m.name || m.email} from this account?`) && act(() => api(`/users/${m.id}`, 'DELETE'))}>Remove</Button>}</td>}

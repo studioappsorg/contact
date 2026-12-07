@@ -58,7 +58,7 @@ def add_user(body: UserCreate, main: MainDb, who: OwnerKey) -> dict[str, Any]:
     account_id = _account(who)
     email = normalise_email(body.email)
     with transaction(main):
-        row = main.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        row = main.execute("SELECT id FROM users WHERE email = ? AND hub_user_id IS NULL", (email,)).fetchone()
         new_login = row is None
         if new_login:
             problem = accounts.password_problem(body.password, email)

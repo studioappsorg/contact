@@ -27,6 +27,8 @@ export interface Session {
 
 export interface AuthStatus {
   setup_required: boolean;
+  /** Behind StudioHub: no setup or login screens here. */
+  hub?: boolean;
   user: Session | null;
 }
 
@@ -37,6 +39,8 @@ export interface Member {
   role: Role;
   created_at: string;
   last_login_at: string | null;
+  /** False for someone StudioHub no longer gives Contact: their records keep their name. */
+  active?: boolean;
 }
 
 export interface AdminAccount {
