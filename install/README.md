@@ -76,14 +76,13 @@ files only). Running the installer again keeps your data and settings.
 
 ### Releasing
 
-```sh
-# 1. Set the version in server/pyproject.toml, server/clientstudio/__init__.py and web/package.json
-git commit -am "Version 1.0.0" && git push
-# 2. Tag it; pushing the tag starts .github/workflows/release.yml
-git tag -a v1.0.0 -m "ClientStudio 1.0.0"
-git push origin v1.0.0
-```
+1. Set the version in `server/pyproject.toml`, `server/clientstudio/__init__.py` and
+   `web/package.json`, add it to `CHANGELOG.md`, and merge to `main`.
+2. In GitHub: **Actions → Release → Run workflow**, on `main`, with the version (e.g. `0.2.0`).
+   The release creates the tag `v0.2.0` on that commit. Pushing a `v0.2.0` tag yourself starts
+   the same workflow.
 
+The workflow first checks the version matches the code and isn't released yet.
 The release workflow runs the checks, builds the image for amd64 and arm64 and pushes it to
 `ghcr.io/<owner>/clientstudio` (tags `1.0.0`, `1.0`, `latest` and, from 1.0, `1`). The
 installer runs `:1`, so a future 2.0 never arrives through `clientstudio update` by surprise.
