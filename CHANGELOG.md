@@ -17,6 +17,10 @@
   (`contact.consent_changed`), deals won or lost, tasks done and sequences started show in the
   hub's activity feed and can start automations. Each is saved with its change and sent within a
   second or two, or for up to a day if the hub's away. Importing a file doesn't report each person.
+- **Actions for StudioHub's automations** (C8): `contact.upsert`, `contact.find`, `note.add`,
+  `tag.add` and `contact.suppress`. Each happens once per automation step, however often the
+  hub retries, and the timeline says "by automation: …". Upserting fills in what's blank and
+  never overwrites; suppressing only ever restricts.
 - Webhooks' bodies gain `type` and `occurred_at`, StudioHub's names for `event` and
   `created_at`, which stay. Their event names haven't changed.
 - Fixed: behind StudioHub nobody could reach their mail account, digest or snippets, because

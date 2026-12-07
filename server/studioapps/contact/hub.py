@@ -52,6 +52,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from . import __version__, accounts, tenancy
+from .automation import MANIFEST_ACTIONS
 from .config import ACCOUNT_NAME, APP_FOLDER, Settings
 from .db import connect, migrate_account, now, transaction
 from .errors import ProblemError
@@ -86,6 +87,8 @@ MANIFEST: dict[str, Any] = {
     "search": True,
     # What it tells the hub about, for the activity feed and automations (hubevents.py).
     "events": MANIFEST_EVENTS,
+    # What automations can ask it to do (automation.py).
+    "actions": MANIFEST_ACTIONS,
     # Figures for StudioHub's Home (design §7).
     "stats": [
         {"id": "people", "label": "People", "format": "number", "link": f"/{SLUG}/people"},
@@ -828,6 +831,30 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         conn = connect(tenancy.place(settings, account_id).database_path)
         try:
             return {"results": search.for_hub(conn, q[:200], settings.prefix, max(1, min(limit, 20)))}
+        finally:
+            conn.close()
+
+    @router.post("/accounts/{name}/actions/{action}")
+    def do_action(
+        name: str,
+        action: str,
+        body: dict[str, Any],
+        idempotency_key: Annotated[str, Header()] = "",
+        claims: dict[str, Any] = Depends(hub_call),  # noqa: B008  (a closure: Annotated can't name it)
+    ) -> dict[str, Any]:
+        """An automation step (design §6.2), once per Idempotency-Key (hubactions.py)."""
+        from . import hubactions
+
+        account_id = _known_account(settings, name)
+        main = _main(settings)
+        try:
+            tenancy.check_open(main, account_id)
+        finally:
+            main.close()
+        where = tenancy.place(settings, account_id)
+        conn = connect(where.database_path)
+        try:
+            return hubactions.perform(conn, where, idempotency_key, action, body, claims)
         finally:
             conn.close()
 
