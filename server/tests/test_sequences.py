@@ -4,11 +4,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import pytest
 from fastapi.testclient import TestClient
 
-from studioapps.contact import imapsync
+from studioapps.contact import clock, imapsync
+from studioapps.contact.auth import Principal
 from studioapps.contact.config import Settings
 from studioapps.contact.db import connect, transaction
+from studioapps.contact.errors import ProblemError
 from studioapps.contact.repositories import sequences
 
 from .conftest import login
@@ -311,3 +314,99 @@ def test_imap_sync(client: TestClient, settings: Settings, fake_smtp: Any) -> No
     with mock.patch("imaplib.IMAP4_SSL", FakeIMAP):
         imapsync.run(settings)
     assert "bad login" in client.get("/api/v1/mail-account").json()["imap_error"]
+
+
+class Watching:
+    """While an email is with the mail server: can others still save, and can it be sent twice?"""
+
+    def __init__(self, settings: Settings, fake_smtp: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.saved = 0
+        self.problems: list[str] = []
+        self.step = ""
+
+        def send_message(_: Any, message: Any) -> None:
+            conn = account_conn(settings)
+            try:
+                conn.execute("PRAGMA busy_timeout = 100")
+                with transaction(conn):  # someone else saving: fails if sending holds the write lock
+                    conn.execute("UPDATE people SET notes = notes || 'x'")
+                self.saved += 1
+                if self.step:
+                    who = Principal("usr_x", "X", frozenset(), "user")
+                    draft = sequences.SendDraftIn(subject="Again", body="Again")
+                    for again in (
+                        lambda: sequences.send_draft(conn, who, self.step, draft),
+                        lambda: sequences.skip(conn, self.step),
+                    ):
+                        with pytest.raises(ProblemError) as refused:
+                            again()
+                        self.problems.append(refused.value.slug)
+                assert sequences.run_due(conn, None)["sent"] == 0
+            finally:
+                conn.close()
+            fake_smtp.sent.append(message)
+
+        monkeypatch.setattr(fake_smtp, "send_message", send_message)
+
+
+def test_a_slow_mail_server_holds_nothing_up(
+    client: TestClient, settings: Settings, fake_smtp: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    csrf = setup(client)
+    jane = person(client, csrf)
+    watch = Watching(settings, fake_smtp, monkeypatch)
+    # One email
+    r = client.post("/api/v1/emails/send", json={"person_id": jane, "subject": "Hi", "body": "x"}, headers=csrf)
+    assert r.status_code == 201 and watch.saved == 1
+    # A draft from a sequence, which can't be sent again (or skipped) meanwhile
+    seq = make_sequence(client, csrf, [THANKS])
+    client.post("/api/v1/enrolments", json={"sequence_id": seq["id"], "person_ids": [jane]}, headers=csrf)
+    watch.step = client.get("/api/v1/sequences/queue").json()["data"][0]["id"]
+    r = client.post(
+        f"/api/v1/enrolment-steps/{watch.step}/send", json={"subject": "Thanks", "body": "You"}, headers=csrf
+    )
+    assert r.status_code == 200, r.text
+    assert watch.saved == 2 and watch.problems == ["being-sent", "being-sent"]
+    watch.step = ""
+    # An automatic one
+    auto = make_sequence(
+        client, csrf, [THANKS | {"send_mode": "auto", "skip_weekends": False}], hours_start=0, hours_end=24
+    )
+    client.post("/api/v1/enrolments", json={"sequence_id": auto["id"], "person_ids": [jane]}, headers=csrf)
+    assert watch.saved == 3 and len(fake_smtp.sent) == 3
+    assert {e["status"] for e in client.get(f"/api/v1/enrolments?person_id={jane}").json()["data"]} == {"completed"}
+
+
+def test_stopped_while_sending_isnt_sent_twice(client: TestClient, settings: Settings, fake_smtp: Any) -> None:
+    """Contact was stopped part-way: nobody knows whether it went, so a person decides."""
+    csrf = setup(client)
+    seq = make_sequence(
+        client,
+        csrf,
+        [THANKS | {"send_mode": "auto", "delay_days": 1, "skip_weekends": False}],
+        hours_start=0,
+        hours_end=24,
+    )
+    jane = person(client, csrf)
+    client.post("/api/v1/enrolments", json={"sequence_id": seq["id"], "person_ids": [jane]}, headers=csrf)
+    conn = account_conn(settings)
+    later = datetime.now(UTC) + timedelta(days=3)
+
+    def began(ago: timedelta) -> None:
+        with transaction(conn):
+            conn.execute("UPDATE enrolment_steps SET sending_since = ?", (clock.to_utc_iso(datetime.now(UTC) - ago),))
+
+    began(timedelta(minutes=1))  # it may be on its way now
+    assert run(settings, later) == {"drafts": 0, "sent": 0, "tasks": 0, "failed": 0, "waiting": 0}
+    assert client.get("/api/v1/sequences/queue").json()["data"] == []
+    began(timedelta(minutes=11))
+    assert run(settings, later)["sent"] == 0 and fake_smtp.sent == []
+    stuck = client.get("/api/v1/sequences/queue").json()["data"]
+    assert len(stuck) == 1 and stuck[0]["status"] == "failed" and "may or may not" in stuck[0]["error"]
+    sent = client.post(
+        f"/api/v1/enrolment-steps/{stuck[0]['id']}/send", json={"subject": "Thanks", "body": "You"}, headers=csrf
+    )
+    assert sent.status_code == 200 and len(fake_smtp.sent) == 1
+    row = conn.execute("SELECT status, sending_since, error FROM enrolment_steps").fetchone()
+    conn.close()
+    assert tuple(row) == ("sent", None, "")

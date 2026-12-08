@@ -76,18 +76,7 @@ def preview(body: PreviewIn, conn: Db, who: ReadKey) -> dict[str, Any]:
 @router.post("/emails/send", status_code=201, summary="Send an email to one person, from your address")
 def send(body: email.SendIn, conn: Db, who: WriteKey) -> dict[str, Any]:
     user_id = _person_only(who)
-    conn.execute("BEGIN IMMEDIATE")
-    try:
-        result = email.send(conn, who, user_id, body, sender_name=who.name)
-    except ProblemError as exc:
-        # Keep the record of a failed send; drop anything else.
-        conn.execute("COMMIT" if exc.slug == "send-failed" else "ROLLBACK")
-        raise
-    except BaseException:
-        conn.execute("ROLLBACK")
-        raise
-    conn.execute("COMMIT")
-    return result
+    return email.send(conn, who, user_id, body, sender_name=who.name)
 
 
 @router.get("/emails/{email_id}", summary="One email")

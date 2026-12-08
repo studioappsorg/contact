@@ -18,7 +18,7 @@ from pydantic import Field, field_validator
 
 from .. import audit, clock, events
 from ..auth import Principal
-from ..db import now
+from ..db import now, transaction
 from ..errors import ProblemError, not_found
 from ..ids import new_id
 from ..schemas import Long, Short, Strict
@@ -628,8 +628,7 @@ def run_due(
     conn: sqlite3.Connection, main: sqlite3.Connection | None = None, moment: datetime | None = None
 ) -> dict[str, int]:
     """Process every step that has fallen due. Each step commits on its own."""
-    from ..db import transaction
-
+    _give_up(conn)
     moment = moment or clock.utcnow()
     done = {"drafts": 0, "sent": 0, "tasks": 0, "failed": 0, "waiting": 0}
     rows = conn.execute(
@@ -642,11 +641,15 @@ def run_due(
     ).fetchall()
     for row in rows:
         with transaction(conn):
-            current = conn.execute("SELECT status FROM enrolment_steps WHERE id = ?", (row["id"],)).fetchone()
-            if current["status"] != "scheduled":
+            current = conn.execute(
+                "SELECT status, sending_since FROM enrolment_steps WHERE id = ?", (row["id"],)
+            ).fetchone()
+            if current["status"] != "scheduled" or current["sending_since"]:
                 continue
             enrolment = _enrolment(conn, row["enrolment_id"])
             seq = _seq(conn, enrolment["sequence_id"])
+            if enrolment["status"] != "active" or seq["status"] != "active":
+                continue  # since the list was read, and emails before this one can take a while
             # Only the earliest open step of an enrolment runs; later ones wait their turn.
             earlier = conn.execute(
                 "SELECT 1 FROM enrolment_steps WHERE enrolment_id = ? AND position < ?"
@@ -656,6 +659,7 @@ def run_due(
             if earlier:
                 continue
             sender = _sender(main, enrolment["sender_user_id"])
+            outgoing: tuple[str, str] | None = None
             if row["type"] == "task":
                 task_id = tasks.create(
                     conn,
@@ -705,9 +709,48 @@ def run_due(
                 subject, body = (
                     (row["draft_subject"], row["draft_body"]) if row["edited"] else (row["subject"], row["body"])
                 )
-                _send_step(conn, sender, enrolment, row["id"], subject, body, done)
-            _finish_if_done(conn, row["enrolment_id"])
+                _claim(conn, row["id"])
+                outgoing = (subject, body)
+            if outgoing is None:
+                _finish_if_done(conn, row["enrolment_id"])
+        if outgoing is not None:
+            try:
+                _send_step(conn, sender, enrolment, row["id"], *outgoing)
+                done["sent"] += 1
+            except ProblemError:
+                done["failed"] += 1
     return done
+
+
+GIVE_UP = timedelta(minutes=10)
+UNSURE = "Contact stopped while sending this, so it may or may not have gone. Check before sending it again."
+
+
+def _claim(conn: sqlite3.Connection, step_id: str) -> None:
+    """Before sending a step's email, so nothing else sends it too. Call inside a transaction."""
+    conn.execute("UPDATE enrolment_steps SET sending_since = ? WHERE id = ?", (now(), step_id))
+
+
+def _step_failed(conn: sqlite3.Connection, enrolment_id: str, step_id: str, error: str) -> None:
+    """Call inside a transaction."""
+    conn.execute(
+        "UPDATE enrolment_steps SET status = 'failed', error = ?, sending_since = NULL WHERE id = ?", (error, step_id)
+    )
+    conn.execute(
+        "UPDATE enrolments SET status = 'paused', stop_reason = 'send_failed' WHERE id = ? AND status = 'active'",
+        (enrolment_id,),
+    )
+
+
+def _give_up(conn: sqlite3.Connection) -> None:
+    """Steps that were being sent when Contact stopped: never sent again unless someone says so."""
+    cutoff = _iso(datetime.now(UTC) - GIVE_UP)
+    stuck = "SELECT id, enrolment_id FROM enrolment_steps WHERE sending_since < ?"
+    if conn.execute(stuck, (cutoff,)).fetchone() is None:
+        return
+    with transaction(conn):
+        for row in conn.execute(stuck, (cutoff,)).fetchall():
+            _step_failed(conn, row["enrolment_id"], row["id"], UNSURE)
 
 
 def _send_step(
@@ -717,11 +760,11 @@ def _send_step(
     step_id: str,
     subject: str,
     body: str,
-    done: dict[str, int] | None = None,
 ) -> dict[str, Any]:
-    """Send a step's email; on failure, record it and stop or pause the enrolment."""
+    """Send a claimed step's email; on failure, record it and stop or pause the enrolment.
+    The mail server is spoken to outside any transaction (see email.deliver)."""
     try:
-        sent = email.send(
+        out = email.prepare(
             conn,
             sender,
             enrolment["sender_user_id"],
@@ -735,27 +778,26 @@ def _send_step(
             enrolment_step_id=step_id,
         )
     except ProblemError as exc:
-        conn.execute(
-            "UPDATE enrolment_steps SET status = 'failed', error = ? WHERE id = ?", (exc.detail or exc.title, step_id)
-        )
-        if exc.slug in ("do-not-contact", "do-not-email"):
-            stop(conn, None, enrolment["id"], "do_not_contact")
+        with transaction(conn):
+            _step_failed(conn, enrolment["id"], step_id, exc.detail or exc.title)
+            if exc.slug in ("do-not-contact", "do-not-email"):
+                stop(conn, None, enrolment["id"], "do_not_contact")
+        raise
+    error = email.deliver(conn, out)
+    with transaction(conn):
+        msg_id = email.record(conn, out, error)
+        if error:
+            _step_failed(conn, enrolment["id"], step_id, error)
         else:
             conn.execute(
-                "UPDATE enrolments SET status = 'paused', stop_reason = 'send_failed' WHERE id = ?", (enrolment["id"],)
+                "UPDATE enrolment_steps SET status = 'sent', email_id = ?, draft_subject = ?, draft_body = ?,"
+                " error = '', sending_since = NULL, completed_at = ? WHERE id = ?",
+                (msg_id, subject, body, now(), step_id),
             )
-        if done is None:
-            raise
-        done["failed"] += 1
-        return {}
-    conn.execute(
-        "UPDATE enrolment_steps SET status = 'sent', email_id = ?, draft_subject = ?, draft_body = ?,"
-        " completed_at = ? WHERE id = ?",
-        (sent["id"], subject, body, now(), step_id),
-    )
-    if done is not None:
-        done["sent"] += 1
-    return sent
+            _finish_if_done(conn, enrolment["id"])
+    if error:
+        raise email.send_failed(msg_id, error)
+    return email.view(conn, msg_id)
 
 
 def _series_step(conn: sqlite3.Connection, row: sqlite3.Row, enrolment: sqlite3.Row) -> None:
@@ -821,21 +863,29 @@ def _queue_row(conn: sqlite3.Connection, step_id: str) -> tuple[sqlite3.Row, sql
 
 
 def send_draft(conn: sqlite3.Connection, who: Principal, step_id: str, body: SendDraftIn) -> dict[str, Any]:
-    row, enrolment = _queue_row(conn, step_id)
-    if row["status"] not in ("due", "failed"):
-        raise ProblemError(409, "not-due", "This step isn't waiting to be sent", None)
-    if enrolment["status"] == "paused" and enrolment["stop_reason"] == "send_failed":
-        conn.execute("UPDATE enrolments SET status = 'active', stop_reason = '' WHERE id = ?", (enrolment["id"],))
-        enrolment = _enrolment(conn, enrolment["id"])
+    with transaction(conn):
+        row, enrolment = _queue_row(conn, step_id)
+        _not_sending(row)
+        if row["status"] not in ("due", "failed"):
+            raise ProblemError(409, "not-due", "This step isn't waiting to be sent", None)
+        if enrolment["status"] == "paused" and enrolment["stop_reason"] == "send_failed":
+            conn.execute("UPDATE enrolments SET status = 'active', stop_reason = '' WHERE id = ?", (enrolment["id"],))
+            enrolment = _enrolment(conn, enrolment["id"])
+        _claim(conn, step_id)
     sender = (
         who
         if who.kind == "user" and who.id == enrolment["sender_user_id"]
         else _sender(None, enrolment["sender_user_id"])
     )
     sent = _send_step(conn, sender, enrolment, step_id, body.subject, body.body)
-    _reschedule_after(conn, enrolment, row["position"])
-    _finish_if_done(conn, enrolment["id"])
+    with transaction(conn):
+        _reschedule_after(conn, enrolment, row["position"])
     return sent
+
+
+def _not_sending(row: sqlite3.Row) -> None:
+    if row["sending_since"]:
+        raise ProblemError(409, "being-sent", "This email is being sent now", None)
 
 
 def _reschedule_after(conn: sqlite3.Connection, enrolment: sqlite3.Row, position: int) -> None:
@@ -868,6 +918,7 @@ def _reschedule_after(conn: sqlite3.Connection, enrolment: sqlite3.Row, position
 
 def skip(conn: sqlite3.Connection, step_id: str) -> None:
     row, enrolment = _queue_row(conn, step_id)
+    _not_sending(row)
     if row["status"] not in ("due", "failed", "scheduled", "waiting"):
         raise ProblemError(409, "not-open", "This step has already happened", None)
     conn.execute("UPDATE enrolment_steps SET status = 'skipped', completed_at = ? WHERE id = ?", (now(), step_id))

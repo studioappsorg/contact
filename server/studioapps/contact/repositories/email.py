@@ -7,6 +7,8 @@ import html
 import json
 import re
 import sqlite3
+from dataclasses import dataclass
+from email.message import EmailMessage
 from email.utils import make_msgid
 from typing import Annotated, Any, Literal
 
@@ -14,7 +16,7 @@ from pydantic import EmailStr, Field
 
 from .. import audit, mailer
 from ..auth import Principal
-from ..db import now
+from ..db import now, transaction
 from ..errors import ProblemError, not_found
 from ..ids import new_id
 from ..schemas import Long, Short, Strict, normalise_email
@@ -213,7 +215,24 @@ def check_allowed(conn: sqlite3.Connection, person_id: str) -> None:
         raise EmailBlocked(409, "do-not-email", "This person asked not to be emailed", "Check their permissions.")
 
 
-def send(
+@dataclass(frozen=True, slots=True)
+class Outgoing:
+    """An email ready to go."""
+
+    who: Principal | None
+    user_id: str
+    body: SendIn
+    config: mailer.Smtp
+    message: EmailMessage
+    to: str
+    subject: str
+    text: str
+    message_id: str
+    thread_id: str
+    enrolment_step_id: str | None
+
+
+def prepare(
     conn: sqlite3.Connection,
     who: Principal | None,
     user_id: str,
@@ -221,9 +240,8 @@ def send(
     *,
     sender_name: str = "",
     enrolment_step_id: str | None = None,
-) -> dict[str, Any]:
-    """Send one email to one person and log it. Raises ProblemError when it can't be sent;
-    a failure from the mail server is logged (status failed) and raised."""
+) -> Outgoing:
+    """Everything the email needs. Raises ProblemError when it can't be sent."""
     p = people.view(conn, body.person_id)
     check_allowed(conn, body.person_id)
     config = config_for(conn, user_id)
@@ -257,29 +275,46 @@ def send(
     email = mailer.build(message, config)
     if row and row["bcc_self"]:
         email["Bcc"] = config.from_email
-    status, error = "sent", ""
+    return Outgoing(
+        who, user_id, body, config, email, to, subject, text, message_id, thread_id, enrolment_step_id
+    )  # fmt: skip
+
+
+def deliver(conn: sqlite3.Connection, out: Outgoing) -> str:
+    """Hand it to the mail server. Returns what went wrong, or "".
+
+    Never inside a transaction: a mail server can take many seconds to answer, and nobody else
+    in the account could save anything until it did."""
+    if conn.in_transaction:
+        raise RuntimeError("An email can't be sent inside a transaction")
     try:
-        mailer.send(config, [email])
+        mailer.send(out.config, [out.message])
     except mailer.SendError as exc:
-        status, error = "failed", str(exc)
+        return str(exc) or "The mail server didn't accept it."
+    return ""
+
+
+def record(conn: sqlite3.Connection, out: Outgoing, error: str) -> str:
+    """Keep a record of it, sent or not. Call inside a transaction. Returns its id."""
+    status = "failed" if error else "sent"
     moment = now()
     msg_id = new_id("message")
     activity_id = None
     if status == "sent":
         activity_id = activities.add(
             conn,
-            who,
+            out.who,
             "email",
-            subject=subject,
-            body=text,
+            subject=out.subject,
+            body=out.text,
             direction="out",
-            person_id=body.person_id,
-            deal_id=body.deal_id,
+            person_id=out.body.person_id,
+            deal_id=out.body.deal_id,
             payload={
-                "message_id": message_id,
-                "to": to,
+                "message_id": out.message_id,
+                "to": out.to,
                 "email_id": msg_id,
-                **({"sequence_step": enrolment_step_id} if enrolment_step_id else {}),
+                **({"sequence_step": out.enrolment_step_id} if out.enrolment_step_id else {}),
             },
         )
     conn.execute(
@@ -288,28 +323,44 @@ def send(
         " enrolment_step_id, at, created_at) VALUES (?, 'out', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             msg_id,
-            user_id,
-            body.person_id,
-            body.deal_id,
-            config.from_email,
-            json.dumps([to]),
-            json.dumps([str(c) for c in body.cc]),
-            subject,
-            text,
-            message_id,
-            body.in_reply_to,
-            thread_id or message_id,
+            out.user_id,
+            out.body.person_id,
+            out.body.deal_id,
+            out.config.from_email,
+            json.dumps([out.to]),
+            json.dumps([str(c) for c in out.body.cc]),
+            out.subject,
+            out.text,
+            out.message_id,
+            out.body.in_reply_to,
+            out.thread_id or out.message_id,
             status,
             error,
             activity_id,
-            enrolment_step_id,
+            out.enrolment_step_id,
             moment,
             moment,
         ),
     )
-    audit.record(conn, who, "email", msg_id, status, {"to": [None, to]})
-    if status == "failed":
-        raise ProblemError(502, "send-failed", "The email wasn't sent", error, email_id=msg_id)
+    audit.record(conn, out.who, "email", msg_id, status, {"to": [None, out.to]})
+    return msg_id
+
+
+def send_failed(msg_id: str, error: str) -> ProblemError:
+    return ProblemError(502, "send-failed", "The email wasn't sent", error, email_id=msg_id)
+
+
+def send(
+    conn: sqlite3.Connection, who: Principal | None, user_id: str, body: SendIn, *, sender_name: str = ""
+) -> dict[str, Any]:
+    """Send one email to one person and log it. Raises ProblemError when it can't be sent;
+    a failure from the mail server is logged (status failed) and raised."""
+    out = prepare(conn, who, user_id, body, sender_name=sender_name)
+    error = deliver(conn, out)
+    with transaction(conn):
+        msg_id = record(conn, out, error)
+    if error:
+        raise send_failed(msg_id, error)
     return view(conn, msg_id)
 
 

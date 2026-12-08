@@ -140,17 +140,7 @@ def edit_step(step_id: str, body: sequences.DraftIn, conn: Db, _: WriteKey) -> R
 def send_draft(step_id: str, body: sequences.SendDraftIn, conn: Db, who: WriteKey) -> dict[str, Any]:
     if who.kind != "user":
         raise ProblemError(422, "people-only", "Drafts are sent by people who log in", None)
-    conn.execute("BEGIN IMMEDIATE")
-    try:
-        result = sequences.send_draft(conn, who, step_id, body)
-    except ProblemError:
-        conn.execute("COMMIT")  # keep the record of what happened (failed, stopped)
-        raise
-    except BaseException:
-        conn.execute("ROLLBACK")
-        raise
-    conn.execute("COMMIT")
-    return result
+    return sequences.send_draft(conn, who, step_id, body)
 
 
 @router.post("/enrolment-steps/{step_id}/skip", status_code=204, summary="Skip a step")
