@@ -1,12 +1,13 @@
 /**
  * The app bar across the top of every signed-in screen: the logo, every section, the account
- * switcher and your login. Everything is one click away.
+ * switcher and your login. Everything is one click away. Help is in the panel on the right.
  *
  * Behind StudioHub the hub's bar sits above it, with the app switcher, who's signed in and
  * Sign out, so here there's no account switcher or Log out, and the login link is "Your email":
  * the mail account, digest and snippets are Contact's own.
  */
 
+import { PanelButtons } from '@studioapps/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { roleName } from './accountSettings';
 import { api, type Session } from './api';
@@ -19,9 +20,11 @@ export interface NavItem {
   href: string;
   label: string;
   owners?: boolean;
+  /** Behind StudioHub, the hub's. */
+  alone?: boolean;
 }
 
-/** Sections, in order. Features add theirs (see sections.ts). */
+/** Sections, in order. */
 export const NAV: NavItem[] = [
   { href: '/today', label: 'Today' },
   { href: '/people', label: 'People' },
@@ -29,8 +32,7 @@ export const NAV: NavItem[] = [
   { href: '/deals', label: 'Deals' },
   { href: '/sequences', label: 'Sequences' },
   { href: '/settings', label: 'Settings', owners: true },
-  { href: '/users', label: 'Users' },
-  { href: '/help', label: 'Help' },
+  { href: '/users', label: 'Users', alone: true },
 ];
 
 export const HOME = '/today';
@@ -55,7 +57,7 @@ export function AppBar() {
     <header class="app-bar">
       <Brand link />
       <nav aria-label="Main" class="app-bar__nav">
-        {NAV.filter((item) => owner || !item.owners).map((item) => (
+        {NAV.filter((item) => (owner || !item.owners) && !(hub && item.alone)).map((item) => (
           <Link key={item.href} href={item.href} class={`app-bar__link${current(item.href) ? ' is-active' : ''}`}
                 aria-current={current(item.href) ? 'page' : undefined}>
             {item.label}
@@ -64,10 +66,11 @@ export function AppBar() {
       </nav>
       <GlobalSearch />
       <div class="app-bar__user">
+        <PanelButtons />
         <AccountMenu />
         {session.account || !hub ? (
-          <Link href="/account" class={`app-bar__link${path === '/account' ? ' is-active' : ''}`}
-                aria-current={path === '/account' ? 'page' : undefined}>
+          <Link href="/account" class={`app-bar__link${current('/account') ? ' is-active' : ''}`}
+                aria-current={current('/account') ? 'page' : undefined}>
             {hub ? 'Your email' : session.user.name || session.user.email}
           </Link>
         ) : null}

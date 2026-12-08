@@ -1,8 +1,11 @@
 /** Your login: the email account messages to clients come from, and your snippets. */
 
+import { Pages } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { api, type MailAccount, type Snippet } from '../api';
-import { Button, Checkbox, Field, formatDate, Loading, Notice, Select, TextArea, useLoad, useSubmit } from '../ui';
+import { ask, FormBox } from '../box';
+import { useHub } from '../session';
+import { Button, Checkbox, describe, Field, formatDate, Loading, Notice, Parts, Select, TextArea, useLoad, useSubmit } from '../ui';
 
 export function MailAccountCard() {
   const [result, reload] = useLoad(() => api<MailAccount>('/mail-account'));
@@ -34,42 +37,47 @@ function MailAccountForm({ initial, onSaved }: { initial: MailAccount; onSaved: 
     setMessage({ tone: 'success', text: 'Saved.' });
     onSaved();
   });
+  // Behind StudioHub, only for someone who already sends that way.
+  const offerShared = !useHub() || initial.use_shared;
   const test = async () => {
     const r = await api<{ ok: boolean; message: string }>('/mail-account/test', 'POST');
     setMessage({ tone: r.ok ? 'success' : 'error', text: r.message });
   };
   return (
     <form class="card form-card mail-account" onSubmit={save.onSubmit}>
-      <h2>Your email</h2>
-      <p class="muted small">Emails you send to clients from Contact come from this address, and show on their timeline.</p>
       {save.error && <Notice tone="error">{save.error}</Notice>}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
-      <div class="form-grid">
+      <Parts label="Your email" parts={[
+        ['Sending', () => (
+          <div class="form">
+      <div class="form-grid form-grid--even">
         <Field label="Name they see" id="mail-from-name" value={v.from_name} onValue={(from_name) => set({ from_name })} />
         <Field label="Your email address" type="email" value={v.from_email} onValue={(from_email) => set({ from_email })} required />
+        {!v.use_shared && <Select label="Your provider" value="" onValue={preset}
+                  options={[['', 'Choose to fill in the server…'], ['gmail', 'Gmail / Google Workspace'], ['outlook', 'Outlook / Microsoft 365'], ['postmark', 'Postmark'], ['mailgun', 'Mailgun'], ['smtp2go', 'SMTP2GO'], ['authsmtp', 'AuthSMTP']]}
+                  hint="Gmail needs an app password. Microsoft 365 may need SMTP sending turned on." />}
       </div>
-      <Checkbox label="Send through the business's email settings" checked={v.use_shared} onChecked={(use_shared) => set({ use_shared })}
-                hint="Settings → Email sending. Your address must be allowed to send there." />
+      {offerShared && <Checkbox label="Send through the business's email settings" checked={v.use_shared} onChecked={(use_shared) => set({ use_shared })}
+                hint="In Settings, under Email. Your address must be allowed to send there." />}
       {!v.use_shared && (
         <>
-          <Select label="Your provider" value="" onValue={preset}
-                  options={[['', 'Choose to fill in the server…'], ['gmail', 'Gmail / Google Workspace'], ['outlook', 'Outlook / Microsoft 365'], ['postmark', 'Postmark'], ['mailgun', 'Mailgun'], ['smtp2go', 'SMTP2GO'], ['authsmtp', 'AuthSMTP']]}
-                  hint="Gmail needs an app password, not your normal one. Microsoft 365 may need SMTP sending turned on by whoever runs it." />
-          <div class="form-grid">
+          <div class="form-grid form-grid--3">
             <Field label="SMTP server" value={v.host} onValue={(host) => set({ host })} />
             <Field label="Port" type="number" value={v.port} onValue={(port) => set({ port })} />
-            <Field label="Username" value={v.username} onValue={(username) => set({ username })} autoComplete="off" />
-            <Field label="Password" type="password" value={password} onValue={setPassword} autoComplete="new-password"
-                   hint={initial.password_set ? 'Saved. Type a new one to change it.' : ''} />
             <Select label="Security" value={v.security} onValue={(security) => set({ security: security as MailAccount['security'] })}
                     options={[['starttls', 'STARTTLS'], ['tls', 'TLS'], ['none', 'None (testing only)']]} />
           </div>
+          <div class="form-grid">
+            <Field label="Username" value={v.username} onValue={(username) => set({ username })} autoComplete="off" />
+            <Field label="Password" type="password" value={password} onValue={setPassword} autoComplete="new-password"
+                   hint={initial.password_set ? 'Saved. Type a new one to change it.' : ''} />
+          </div>
         </>
       )}
-      <TextArea label="Signature" value={v.signature} onValue={(signature) => set({ signature })} rows={3} />
-      <Checkbox label="Send me a copy of every email (Bcc)" checked={v.bcc_self} onChecked={(bcc_self) => set({ bcc_self })} />
-      <details class="guide" open={Boolean(v.imap_host)}>
-        <summary>Read replies (IMAP)</summary>
+          </div>
+        )],
+        ['Replies', () => (
+          <div class="form">
         <p class="muted small">So replies show on the timeline and stop sequences. Contact only reads mail from people you have in it.</p>
         <div class="form-grid">
           <Field label="IMAP server" value={v.imap_host} onValue={(imap_host) => set({ imap_host })} />
@@ -81,7 +89,15 @@ function MailAccountForm({ initial, onSaved }: { initial: MailAccount; onSaved: 
         </div>
         {initial.imap_error && <Notice tone="error">Last check: {initial.imap_error}</Notice>}
         {initial.imap_checked_at && !initial.imap_error && <p class="muted small">Last checked {formatDate(initial.imap_checked_at)}.</p>}
-      </details>
+          </div>
+        )],
+        ['Signature', () => (
+          <div class="form">
+      <TextArea label="Signature" value={v.signature} onValue={(signature) => set({ signature })} rows={3} />
+      <Checkbox label="Send me a copy of every email (Bcc)" checked={v.bcc_self} onChecked={(bcc_self) => set({ bcc_self })} />
+          </div>
+        )],
+      ]} />
       <div class="actions">
         <Button type="submit" variant="primary" busy={save.busy}>Save</Button>
         <Button disabled={!initial.configured} onClick={() => void test()}>Send myself a test</Button>
@@ -92,43 +108,54 @@ function MailAccountForm({ initial, onSaved }: { initial: MailAccount; onSaved: 
 
 export function SnippetsCard() {
   const [result, reload] = useLoad(() => api<{ data: Snippet[] }>('/snippets'));
-  const [editing, setEditing] = useState<Snippet | null>(null);
-  const [name, setName] = useState('');
-  const [subject, setSubject] = useState('');
-  const [body, setBody] = useState('');
-  const open = (s: Snippet | null) => { setEditing(s ?? { id: '', name: '', subject: '', body: '', shared: true, owner_user_id: null }); setName(s?.name ?? ''); setSubject(s?.subject ?? ''); setBody(s?.body ?? ''); };
-  const save = useSubmit(async () => {
-    if (editing?.id) await api(`/snippets/${editing.id}`, 'PUT', { name, subject, body, shared: true });
-    else await api('/snippets', 'POST', { name, subject, body, shared: true });
-    setEditing(null);
-    reload();
-  });
+  const [editing, setEditing] = useState<Snippet | 'new' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const remove = async (s: Snippet) => {
+    if (!(await ask(`Delete “${s.name}”?`, 'Delete it'))) return;
+    api(`/snippets/${s.id}`, 'DELETE').then(reload).catch((e: unknown) => setError(describe(e)));
+  };
   return (
     <section class="card form-card">
-      <h2>Snippets</h2>
-      <p class="muted small">Emails you send often. Shared with everyone in the account. Use fields like {'{{first_name}}'}.</p>
-      <Loading result={result}>{() => result.state === 'ready' && (
-        <ul class="plain-list">
-          {result.data.data.map((s) => (
-            <li key={s.id}>
-              <span><strong>{s.name}</strong> <span class="muted small">{s.subject}</span></span>
-              <span class="row-actions">
-                <Button onClick={() => open(s)}>Edit</Button>
-                <Button variant="danger" onClick={() => confirm(`Delete “${s.name}”?`) && void api(`/snippets/${s.id}`, 'DELETE').then(reload)}>Delete</Button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}</Loading>
-      {editing ? (
-        <form class="form inset" onSubmit={save.onSubmit}>
-          <Field label="Name" value={name} onValue={setName} required />
-          <Field label="Subject" value={subject} onValue={setSubject} />
-          <TextArea label="Message" value={body} onValue={setBody} rows={6} required />
-          {save.error && <Notice tone="error">{save.error}</Notice>}
-          <div class="actions"><Button type="submit" variant="primary" busy={save.busy}>Save snippet</Button><Button onClick={() => setEditing(null)}>Cancel</Button></div>
-        </form>
-      ) : <div><Button onClick={() => open(null)}>New snippet</Button></div>}
+      <div class="card__titlebar"><h2>Snippets</h2><Button variant="primary" onClick={() => setEditing('new')}>New snippet</Button></div>
+      <p class="muted small">Emails you send often. Everyone in the account can use them.</p>
+      {error && <Notice tone="error">{error}</Notice>}
+      <Loading result={result}>{() => result.state === 'ready' && (result.data.data.length === 0 ? <p class="muted">None yet.</p> : (
+        <Pages items={result.data.data} row={54} head={20}>{(shown) => (
+          <ul class="plain-list">
+            {shown.map((s) => (
+              <li key={s.id}>
+                <span><strong>{s.name}</strong> <span class="muted small">{s.subject}</span></span>
+                <span class="row-actions">
+                  <Button onClick={() => setEditing(s)}>Edit</Button>
+                  <Button variant="danger" onClick={() => void remove(s)}>Delete</Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}</Pages>
+      ))}</Loading>
+      {editing && <SnippetBox key={editing === 'new' ? 'new' : editing.id} snippet={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
     </section>
+  );
+}
+
+function SnippetBox({ snippet, onSaved, onClose }: { snippet: Snippet | null; onSaved: () => void; onClose: () => void }) {
+  const [name, setName] = useState(snippet?.name ?? '');
+  const [subject, setSubject] = useState(snippet?.subject ?? '');
+  const [body, setBody] = useState(snippet?.body ?? '');
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    const content = { name, subject, body, shared: true };
+    if (snippet) await api(`/snippets/${snippet.id}`, 'PUT', content);
+    else await api('/snippets', 'POST', content);
+    onSaved();
+  });
+  return (
+    <FormBox title={snippet ? 'Edit snippet' : 'New snippet'} action="Save snippet" busy={busy} error={error} onSubmit={onSubmit} onClose={onClose}>
+      <div class="form-grid">
+        <Field label="Name" value={name} onValue={setName} required />
+        <Field label="Subject" value={subject} onValue={setSubject} />
+      </div>
+      <TextArea label="Message" value={body} onValue={setBody} rows={9} required hint="{{first_name}} becomes their first name." />
+    </FormBox>
   );
 }

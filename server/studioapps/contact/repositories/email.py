@@ -228,7 +228,7 @@ def send(
     check_allowed(conn, body.person_id)
     config = config_for(conn, user_id)
     if config is None:
-        raise ProblemError(409, "no-mail-account", "Set up your email first", "Your login → Email.")
+        raise ProblemError(409, "no-mail-account", "Set up your email first", "Look under Your email.")
     to = normalise_email(str(body.to)) if body.to else p["primary_email"]
     if not to:
         raise ProblemError(422, "no-address", "This person has no email address", None)

@@ -296,7 +296,8 @@ def timeline(
         params += types
     clause, extra = after_clause(["a.occurred_at", "a.id"], page.after, descending=True)
     rows = conn.execute(
-        f"SELECT a.* FROM activities a WHERE {where}{clause} ORDER BY a.occurred_at DESC, a.id DESC LIMIT ?",
-        (*params, *extra, page.limit + 1),
+        f"SELECT a.* FROM activities a WHERE {where}{clause} ORDER BY a.occurred_at DESC, a.id DESC LIMIT ? OFFSET ?",
+        (*params, *extra, *page.window),
     ).fetchall()
-    return page.result([view_row(conn, r) for r in rows], ["occurred_at", "id"])
+    result = page.result([view_row(conn, r) for r in rows], ["occurred_at", "id"])
+    return result | page.total(conn, f"activities a WHERE {where}", params)

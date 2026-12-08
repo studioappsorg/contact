@@ -421,8 +421,8 @@ def list_people(
     rows = conn.execute(
         f"SELECT p.id, p.sort_name, p.updated_at, p.created_at, COALESCE(p.last_activity_at, '') AS la"
         f" FROM people p WHERE {where}{clause}"
-        f" ORDER BY {', '.join(f'{c} {direction}' for c in columns)} LIMIT ?",
-        (*params, *extra, page.limit + 1),
+        f" ORDER BY {', '.join(f'{c} {direction}' for c in columns)} LIMIT ? OFFSET ?",
+        (*params, *extra, *page.window),
     ).fetchall()
     items = []
     for r in rows:
@@ -433,7 +433,7 @@ def list_people(
     for item in result["data"]:
         item.pop("sort_name", None)
         item.pop("la", None)
-    return result
+    return result | page.total(conn, f"people p WHERE {where}", params)
 
 
 SUMMARY_EXTENSIONS: list[Any] = []

@@ -1,34 +1,37 @@
 /** Your own login: name and password (StudioHub's, behind it), digest, email account and snippets. */
 
+import { Tabs, type Tab } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { api } from '../api';
 import { useTitle } from '../hooks';
+import { usePath } from '../router';
 import { useHub, useSession } from '../session';
 import { MailAccountCard, SnippetsCard } from './AccountEmail';
 import { Button, Checkbox, Field, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
 export function Account() {
-  return useHub() ? <YourEmail /> : <YourLogin />;
-}
-
-/** Behind StudioHub: your name and password are the hub's; these are Contact's own. */
-function YourEmail() {
-  useTitle('Your email');
+  const hub = useHub();
+  const path = usePath();
   const { session } = useSession();
+  const title = hub ? 'Your email' : 'Your login';
+  useTitle(title);
+  if (!session.account) return <><PageHeader title={title} intro={session.user.email} /><You /></>;
+  // Behind StudioHub your name and password are the hub's; the rest is Contact's own.
+  const tabs: Tab[] = [
+    ...(hub ? [] : [['/account', 'You', () => <You />] satisfies Tab]),
+    [hub ? '/account' : '/account/email', 'Your email', () => <MailAccountCard />],
+    ['/account/digest', 'Morning email', () => <Digest />],
+    ['/account/snippets', 'Snippets', () => <SnippetsCard />],
+  ];
   return (
     <>
-      <PageHeader title="Your email" intro={session.user.email} />
-      <div class="settings account-email">
-        <Digest />
-        <MailAccountCard />
-        <SnippetsCard />
-      </div>
+      <PageHeader title={title} intro={session.user.email} />
+      <Tabs label={title} tabs={tabs} address={path} />
     </>
   );
 }
 
-function YourLogin() {
-  useTitle('Your login');
+function You() {
   const { session, updateUser } = useSession();
   const [name, setName] = useState(session.user.name);
   const [current, setCurrent] = useState('');
@@ -45,7 +48,6 @@ function YourLogin() {
   });
   return (
     <>
-      <PageHeader title="Your login" intro={session.user.email} />
       {message && <Notice tone="success">{message}</Notice>}
       <div class="columns">
         <form class="card form-card" onSubmit={profile.onSubmit}>
@@ -61,11 +63,6 @@ function YourLogin() {
           <Field label="New password" type="password" value={next} onValue={setNext} required autoComplete="new-password" hint="At least 10 characters." />
           <div><Button type="submit" variant="primary" busy={password.busy}>Change password</Button></div>
         </form>
-        <Digest />
-      </div>
-      <div class="settings account-email">
-        <MailAccountCard />
-        <SnippetsCard />
       </div>
     </>
   );
@@ -88,11 +85,11 @@ function DigestForm({ initial }: { initial: { enabled: boolean; hour: number } }
   });
   return (
     <form class="card form-card" onSubmit={save.onSubmit}>
-      <h2>Daily digest</h2>
+      <h2>Morning email</h2>
       {save.error && <Notice tone="error">{save.error}</Notice>}
       {saved && <Notice tone="success">Saved.</Notice>}
       <Checkbox label="Email me my overdue tasks and today's each morning" checked={enabled}
-                onChecked={(v) => { setEnabled(v); setSaved(false); }} hint="Only on days with something due. Uses the account's email settings." />
+                onChecked={(v) => { setEnabled(v); setSaved(false); }} hint="Only on days with something due. " />
       <Select label="Send at" value={hour} onValue={(h) => { setHour(h); setSaved(false); }} options={HOURS} />
       <div><Button type="submit" variant="primary" busy={save.busy}>Save</Button></div>
     </form>

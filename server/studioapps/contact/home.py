@@ -41,7 +41,7 @@ def attention(conn: sqlite3.Connection, user_id: str | None, owner: bool, prefix
         failing = conn.execute(
             "SELECT COUNT(*) FROM app_connections WHERE app = 'mail' AND enabled = 1 AND last_error != ''"
         ).fetchone()[0]
-        add("campaign-connection", failing, "Contact can't connect to Campaign", "", "/settings", "urgent")
+        add("campaign-connection", failing, "Contact can't connect to Campaign", "", "/settings/apps", "urgent")
     return items
 
 

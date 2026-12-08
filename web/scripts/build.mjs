@@ -5,7 +5,7 @@
 //                                                   the server uses this when CONTACT_WEB_WATCH=1
 import { build, context } from 'esbuild';
 import { watch as watchFile } from 'node:fs';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const watch = process.argv.includes('--watch');
 const options = {
@@ -21,10 +21,15 @@ const options = {
   logLevel: 'info',
 };
 
-const STATIC = [['index.html', 'dist/index.html'], ['src/styles.css', 'dist/styles.css'], ['favicon.svg', 'dist/favicon.svg']];
+const STATIC = [['index.html', 'dist/index.html'], ['favicon.svg', 'dist/favicon.svg']];
+
+// The shared look (@studioapps/ui) first, then Contact's own styles on top of it.
+const STYLES = ['node_modules/@studioapps/ui/src/ui.css', 'node_modules/@studioapps/ui/src/app.css', 'src/styles.css'];
+const styles = async () => writeFile('dist/styles.css', (await Promise.all(STYLES.map((f) => readFile(f, 'utf8')))).join('\n'));
 
 await mkdir('dist', { recursive: true });
 for (const [from, to] of STATIC) await copyFile(from, to);
+await styles();
 if (watch) {
   await (await context(options)).watch();
   if (process.argv.includes('--with-parent')) {
@@ -37,6 +42,7 @@ if (watch) {
   for (const [from, to] of STATIC) {
     watchFile(from, () => copyFile(from, to).then(() => console.log(`[watch] copied ${from}`)).catch(() => {}));
   }
+  watchFile('src/styles.css', () => styles().then(() => console.log('[watch] styles')).catch(() => {}));
 } else {
   await build(options);
 }

@@ -2,7 +2,8 @@
 
 import { useState } from 'preact/hooks';
 import { apiUrl, uploadForm } from '../api';
-import { Button, Notice } from '../ui';
+import { ask } from '../box';
+import { Button, describe, Notice } from '../ui';
 
 export function BackupCard() {
   const [file, setFile] = useState<File | null>(null);
@@ -10,7 +11,7 @@ export function BackupCard() {
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const restore = async () => {
     if (!file) return;
-    if (!confirm(`Replace everything in this account with “${file.name}”? What's here now is saved on the server first.`)) return;
+    if (!(await ask(`Replace everything in this account with “${file.name}”?`, 'Replace it all', 'What’s here now is saved on the server first.'))) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -20,7 +21,7 @@ export function BackupCard() {
       setMessage({ tone: 'success', text: `Restored. What was here before is saved on the server as ${body.saved_as}. Reloading…` });
       setTimeout(() => location.reload(), 1500);
     } catch (e) {
-      setMessage({ tone: 'error', text: e instanceof Error ? e.message : String(e) });
+      setMessage({ tone: 'error', text: describe(e) });
     } finally {
       setBusy(false);
     }
