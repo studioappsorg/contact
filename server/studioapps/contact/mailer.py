@@ -88,6 +88,10 @@ class SendError(Exception):
 
 
 def send(config: Smtp, emails: list[EmailMessage]) -> None:
+    from . import hubmail
+
+    if isinstance(config, hubmail.HubMail):
+        return hubmail.send(config, emails)
     if not config.configured:
         raise SendError("Email sending isn't set up yet. Add your mail server in Settings.")
     try:

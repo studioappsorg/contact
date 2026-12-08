@@ -20,6 +20,8 @@ function MailAccountForm({ initial, onSaved }: { initial: MailAccount; onSaved: 
     imap_host: initial.imap_host ?? '', imap_port: String(initial.imap_port), imap_username: initial.imap_username ?? '',
     imap_folder: initial.imap_folder,
   });
+  // StudioHub sends for anyone without a mail server of their own.
+  const [own, setOwn] = useState(!initial.through_hub);
   const [password, setPassword] = useState('');
   const [imapPassword, setImapPassword] = useState('');
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -30,7 +32,7 @@ function MailAccountForm({ initial, onSaved }: { initial: MailAccount; onSaved: 
   };
   const save = useSubmit(async () => {
     await api('/mail-account', 'PUT', {
-      ...v, port: Number(v.port) || 587, imap_port: Number(v.imap_port) || 993,
+      ...v, ...(own ? {} : { host: '', use_shared: false }), port: Number(v.port) || 587, imap_port: Number(v.imap_port) || 993,
       ...(password ? { password } : {}), ...(imapPassword ? { imap_password: imapPassword } : {}),
     });
     setPassword(''); setImapPassword('');
@@ -38,7 +40,8 @@ function MailAccountForm({ initial, onSaved }: { initial: MailAccount; onSaved: 
     onSaved();
   });
   // Behind StudioHub, only for someone who already sends that way.
-  const offerShared = !useHub() || initial.use_shared;
+  const hub = useHub();
+  const offerShared = !hub || initial.use_shared;
   const test = async () => {
     const r = await api<{ ok: boolean; message: string }>('/mail-account/test', 'POST');
     setMessage({ tone: r.ok ? 'success' : 'error', text: r.message });
@@ -50,16 +53,18 @@ function MailAccountForm({ initial, onSaved }: { initial: MailAccount; onSaved: 
       <Parts label="Your email" parts={[
         ['Sending', () => (
           <div class="form">
+      {initial.through_hub && <p class="muted small">Emails go out from your business's address, with your name on them. Replies come to you.</p>}
       <div class="form-grid form-grid--even">
         <Field label="Name they see" id="mail-from-name" value={v.from_name} onValue={(from_name) => set({ from_name })} />
-        <Field label="Your email address" type="email" value={v.from_email} onValue={(from_email) => set({ from_email })} required />
-        {!v.use_shared && <Select label="Your provider" value="" onValue={preset}
+        <Field label={own ? 'Your email address' : 'Replies come to'} type="email" value={v.from_email} onValue={(from_email) => set({ from_email })} required />
+        {own && !v.use_shared && <Select label="Your provider" value="" onValue={preset}
                   options={[['', 'Choose to fill in the server…'], ['gmail', 'Gmail / Google Workspace'], ['outlook', 'Outlook / Microsoft 365'], ['postmark', 'Postmark'], ['mailgun', 'Mailgun'], ['smtp2go', 'SMTP2GO'], ['authsmtp', 'AuthSMTP']]}
                   hint="Gmail needs an app password. Microsoft 365 may need SMTP sending turned on." />}
       </div>
-      {offerShared && <Checkbox label="Send through the business's email settings" checked={v.use_shared} onChecked={(use_shared) => set({ use_shared })}
+      {own && offerShared && <Checkbox label="Send through the business's email settings" checked={v.use_shared} onChecked={(use_shared) => set({ use_shared })}
                 hint="In Settings, under Email. Your address must be allowed to send there." />}
-      {!v.use_shared && (
+      {hub && <Checkbox label="Send from my own mail server instead" checked={own} onChecked={setOwn} />}
+      {own && !v.use_shared && (
         <>
           <div class="form-grid form-grid--3">
             <Field label="SMTP server" value={v.host} onValue={(host) => set({ host })} />

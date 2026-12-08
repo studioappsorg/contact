@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import RedirectResponse
 
-from . import __version__, errors, hubevents, jobs, web
+from . import __version__, errors, hubevents, hubmail, jobs, web
 from .accounts import LoginThrottle
 from .api import (
     accounts,
@@ -101,6 +101,7 @@ def create_app(config: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     app.state.settings = config
+    hubmail.SETTINGS = config if config.hub else None
     app.state.jobs = [job.name for job in jobs.JOBS]
     app.state.login_throttle = LoginThrottle()
     errors.install(app)
