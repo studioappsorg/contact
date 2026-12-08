@@ -1,6 +1,6 @@
 [project]
 name = "studioapps-contact"
-version = "0.4.1"
+version = "0.4.2"
 description = "A simple, self-hosted CRM for small businesses. Part of Studio Apps."
 readme = "README.md"
 license = "MIT"
@@ -14,8 +14,8 @@ dependencies = [
   "python-multipart>=0.0.9",
   "httpx>=0.27",
   "cryptography>=42",  # checks StudioHub's signed calls (EdDSA)
-  # Shared settings sections and StudioHub's mail sender. From the tag's archive, so no git is needed.
-  "studioapps-common @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.2.1.tar.gz#subdirectory=python",
+  # What every Studio app shares (database, errors, StudioHub, settings, mail). From the tag's archive, so no git is needed.
+  "studioapps-common @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.4.0.tar.gz#subdirectory=python",
 ]
 
 [project.optional-dependencies]

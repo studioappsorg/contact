@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2
+
+- Nothing to see: the database, error and StudioHub code every Studio app had a copy of now comes
+  from studioapps-common 0.4.0.
+
 ## 0.4.1
 
 - **Fixed:** while Contact waited for a slow mail server, nobody else in the account could save
