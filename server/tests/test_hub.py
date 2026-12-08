@@ -18,7 +18,7 @@ from studioapps.contact import hub, tenancy
 from studioapps.contact.app import create_app
 from studioapps.contact.auth import create_key, parse_scopes
 from studioapps.contact.config import Settings
-from studioapps.contact.db import _migrations, _statements, connect, migrate, now, transaction
+from studioapps.contact.db import connect, migrate, migrations, now, statements, transaction
 
 from .hubkit import API, CSRF, HUB_USERS, IDS, main_db, person, provision, signed, token, visitor
 from .hubkit import _fresh as _fresh
@@ -378,8 +378,8 @@ def test_older_installs_keep_their_logins(tmp_path: Path) -> None:
         conn.execute(
             "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)"
         )
-        version, name, script = _migrations("studioapps.contact.migrations_main")[0]
-        for statement in _statements(script):
+        version, name, script = migrations("studioapps.contact.migrations_main")[0]
+        for statement in statements(script):
             conn.execute(statement)
         conn.execute("INSERT INTO schema_migrations VALUES (?, ?, ?)", (version, name, now()))
         conn.execute("INSERT INTO users (id, email, password_hash, created_at) VALUES ('usr_1', 'a@b.c', 'x', 'now')")
