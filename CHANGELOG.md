@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1
+
+- **Fixed:** while Contact waited for a slow mail server, nobody else in the account could save
+  anything. Emails are now sent without holding up saving (migration 014).
+- If Contact is stopped part-way through a sequence's email, it isn't sent again by itself: it
+  waits in Emails to check, saying that it may or may not have gone.
+
 ## 0.4.0
 
 An app, not a web site: on a computer the window doesn't scroll.
