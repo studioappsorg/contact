@@ -1,16 +1,19 @@
-/** The account's settings (owners). Features add their own cards. */
+/** The account's settings (owners), one tab per area. */
 
+import { Pages, Tabs, type Tab } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { loadAccountSettings } from '../accountSettings';
-import { api, type AccountSettings, type ApiKey, type GeneralSettings } from '../api';
+import { api, type AccountSettings, type ApiKey, type GeneralSettings, type SmtpSettings } from '../api';
+import { ask, FormBox } from '../box';
 import { useStages, useTitle } from '../hooks';
-import { FieldsCard, StagesCard, TagsCard } from './SettingsModel';
-import { EmailCard } from './SettingsEmail';
-import { PipelineCard } from './SettingsPipeline';
-import { RulesCard, StudioAppsCard, WebhooksCard, WebsiteCard } from './SettingsApps';
+import { usePath } from '../router';
+import { useHub, useIsOwner, useSession } from '../session';
+import { Button, Checkbox, CopyText, describe, EmptyState, Field, formatDate, FromHub, Loading, Notice, PageHeader, Parts, Select, useLoad, useSubmit } from '../ui';
+import { ListLinksCard, RulesCard, StudioAppsCard, WebhooksCard, WebsiteCard } from './SettingsApps';
 import { BackupCard } from './SettingsBackup';
-import { useSession } from '../session';
-import { Button, Checkbox, CopyText, Field, formatDate, FromHub, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
+import { EmailCard } from './SettingsEmail';
+import { FieldsCard, StagesCard, TagsCard } from './SettingsModel';
+import { LostReasonsCard, PipelineCard } from './SettingsPipeline';
 
 const WEEKDAYS: Array<[string, string]> = [
   ['1', 'Monday'], ['0', 'Sunday'], ['6', 'Saturday'],
@@ -20,31 +23,33 @@ const DATE_FORMATS: Array<[string, string]> = [
   ['', "As each person's browser does"], ['dmy', '31/12/2026'], ['mdy', '12/31/2026'], ['ymd', '2026-12-31'],
 ];
 
-const SECTIONS: Array<[string, string]> = [
-  ['set-business', 'Business'], ['set-email', 'Email'], ['set-stages', 'Stages and fields'], ['set-apps', 'Studio apps'],
-  ['set-website', 'Website'], ['set-developers', 'Webhooks and keys'], ['set-backups', 'Backups'],
-];
-
 export function SettingsPage() {
   useTitle('Settings');
+  const path = usePath();
+  const hub = useHub();
+  const owner = useIsOwner();
   const stages = useStages();
+  const [smtp] = useLoad(() => (hub && owner ? api<SmtpSettings>('/settings/smtp') : Promise.resolve(null)));
+  if (!owner) return <EmptyState title="Only for owners"><p>Ask an owner if something here needs changing.</p></EmptyState>;
+  // Behind StudioHub email is set up there, unless clients' email already goes through a server here.
+  const email = !hub || (smtp.state === 'ready' && smtp.data !== null && (!smtp.data.hub.through_hub || Boolean(smtp.data.host)));
+  const tabs: Tab[] = [
+    ['/settings', 'Business', () => <Business />],
+    ...(email ? [['/settings/email', 'Email', () => <EmailCard />] satisfies Tab] : []),
+    ['/settings/stages', 'Stages and fields', () => (
+      <Parts label="Stages and fields" parts={[['People’s stages', () => <StagesCard />], ['Deal stages', () => <PipelineCard />], ['Why deals are lost', () => <LostReasonsCard />], ['Extra fields', () => <FieldsCard />], ['Tags', () => <TagsCard />]]} />
+    )],
+    ['/settings/apps', 'Studio apps', () => (
+      <Parts label="Studio apps" parts={[['Campaign', () => <StudioAppsCard />], ['Campaign lists', () => <ListLinksCard />], ['When something arrives', () => <RulesCard stages={stages} />]]} />
+    )],
+    ['/settings/website', 'Website', () => <WebsiteCard stages={stages} />],
+    ['/settings/developers', 'Webhooks and keys', () => <Parts label="Webhooks and keys" parts={[['Webhooks', () => <WebhooksCard />], ['API keys', () => <ApiKeys />]]} />],
+    ['/settings/backups', 'Backups', () => <BackupCard />],
+  ];
   return (
     <>
-      <PageHeader title="Settings" intro="How Contact works for this account." />
-      <nav class="jump" aria-label="Settings sections">
-        {SECTIONS.map(([id, label]) => (
-          <button key={id} type="button" class="chip" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })}>{label}</button>
-        ))}
-      </nav>
-      <div class="settings">
-        <div id="set-business" class="settings__group"><Business /></div>
-        <div id="set-email" class="settings__group"><EmailCard /></div>
-        <div id="set-stages" class="settings__group"><StagesCard /><PipelineCard /><FieldsCard /><TagsCard /></div>
-        <div id="set-apps" class="settings__group"><StudioAppsCard /><RulesCard stages={stages} /></div>
-        <div id="set-website" class="settings__group"><WebsiteCard stages={stages} /></div>
-        <div id="set-developers" class="settings__group"><WebhooksCard /><ApiKeys /></div>
-        <div id="set-backups" class="settings__group"><BackupCard /></div>
-      </div>
+      <PageHeader title="Settings" />
+      <Tabs label="Settings" tabs={tabs} address={path} />
     </>
   );
 }
@@ -59,11 +64,13 @@ function Business() {
     return { settings, zones: zones.data };
   });
   return <Loading result={result}>{() => result.state === 'ready' && (
-    <>
-      <AccountName locked={result.data.settings.locked} />
-      <RoleNames initial={result.data.settings.role_names.user} locked={result.data.settings.locked} onSaved={reload} />
+    <div class="settings">
+      <div class="columns">
+        <AccountName locked={result.data.settings.locked} />
+        <RoleNames initial={result.data.settings.role_names.user} locked={result.data.settings.locked} onSaved={reload} />
+      </div>
       <GeneralForm initial={result.data.settings.general} zones={result.data.zones} locked={result.data.settings.locked} />
-    </>
+    </div>
   )}</Loading>;
 }
 
@@ -156,10 +163,9 @@ function GeneralForm({ initial, zones, locked }: { initial: GeneralSettings; zon
       <div class="form-grid">
         {locked.timezone ? <ReadOnly label="Time zone" value={value.timezone.replace(/_/g, ' ')} href={locked.timezone} />
           : <Select label="Time zone" value={value.timezone} onValue={(timezone) => set({ timezone })}
-                    options={zones.map((z): [string, string] => [z, z.replace(/_/g, ' ')])}
-                    hint="Used for due dates, digests and sending times." />}
+                    options={zones.map((z): [string, string] => [z, z.replace(/_/g, ' ')])} />}
         {locked.currency ? <ReadOnly label="Currency" value={value.currency} href={locked.currency} />
-          : <Field label="Currency" value={value.currency} onValue={(currency) => set({ currency })} hint="Three letters, e.g. AUD." />}
+          : <Field label="Currency" value={value.currency} onValue={(currency) => set({ currency })} placeholder="AUD" />}
         {locked.week_starts ? <ReadOnly label="Week starts on" value={named(WEEKDAYS, String(value.week_starts))} href={locked.week_starts} />
           : <Select label="Week starts on" value={String(value.week_starts)} onValue={(v) => set({ week_starts: Number(v) })} options={WEEKDAYS} />}
         {locked.date_format ? <ReadOnly label="Dates" value={named(DATE_FORMATS, value.date_format)} href={locked.date_format} />
@@ -172,52 +178,58 @@ function GeneralForm({ initial, zones, locked }: { initial: GeneralSettings; zon
 
 function ApiKeys() {
   const [result, reload] = useLoad(() => api<{ data: ApiKey[] }>('/api-keys'));
-  const [name, setName] = useState('');
-  const [write, setWrite] = useState(true);
+  const [adding, setAdding] = useState(false);
   const [made, setMade] = useState<string | null>(null);
-  const { busy, error, onSubmit } = useSubmit(async () => {
-    const key = await api<{ token: string }>('/api-keys', 'POST', { name, scopes: write ? ['read', 'write'] : ['read'] });
-    setMade(key.token);
-    setName('');
-    reload();
-  });
-  const rotate = async (id: string) => {
-    if (!confirm('Make a new key in its place? The old one stops working now, so update whatever uses it.')) return;
-    const key = await api<{ token: string }>(`/api-keys/${id}/rotate`, 'POST');
-    setMade(key.token);
-    reload();
+  const [error, setError] = useState<string | null>(null);
+  const act = (work: () => Promise<unknown>) => {
+    setError(null);
+    work().then(reload).catch((e: unknown) => setError(describe(e)));
   };
-  const revoke = async (id: string) => {
-    if (!confirm('Revoke this key? Anything using it stops working.')) return;
-    await api(`/api-keys/${id}`, 'DELETE');
-    reload();
+  const rotate = async (k: ApiKey) => {
+    if (!(await ask(`Replace the key “${k.name}”?`, 'Replace it', 'The old one stops working now, so update whatever uses it.'))) return;
+    act(async () => setMade((await api<{ token: string }>(`/api-keys/${k.id}/rotate`, 'POST')).token));
+  };
+  const revoke = async (k: ApiKey) => {
+    if (await ask(`Remove the key “${k.name}”?`, 'Remove it', 'Anything using it stops working.')) act(() => api(`/api-keys/${k.id}`, 'DELETE'));
   };
   return (
     <section class="card form-card">
-      <h2>API keys</h2>
+      <div class="card__titlebar"><h2>API keys</h2><Button variant="primary" onClick={() => setAdding(true)}>New key</Button></div>
       <p class="muted small">For scripts, your website and other apps. Each key works on this account only.</p>
-      {made && <Notice tone="success">Copy this key now, it won't be shown again: <CopyText text={made} /></Notice>}
+      {error && <Notice tone="error">{error}</Notice>}
+      {made && <Notice tone="success">Copy this key now. It won’t be shown again: <CopyText text={made} /></Notice>}
       <Loading result={result}>{() => result.state === 'ready' && (
         result.data.data.length === 0 ? <p class="muted">No keys yet.</p> : (
-          <ul class="plain-list">
-            {result.data.data.map((k) => (
-              <li key={k.id}>
-                <span><strong>{k.name}</strong> <code>{k.prefix}…</code> <span class="muted small">{k.scopes.join(', ')} · used {formatDate(k.last_used_at)}</span></span>
-                <span class="row-actions">
-                  <Button onClick={() => void rotate(k.id)}>Replace</Button>
-                  <Button variant="danger" onClick={() => void revoke(k.id)}>Revoke</Button>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <Pages items={result.data.data} row={56} head={20}>{(shown) => (
+            <ul class="plain-list">
+              {shown.map((k) => (
+                <li key={k.id}>
+                  <span><strong>{k.name}</strong> <code>{k.prefix}…</code> <span class="muted small">{k.scopes.includes('write') ? 'can make changes' : 'can only look'} · {k.last_used_at ? `used ${formatDate(k.last_used_at)}` : 'never used'}</span></span>
+                  <span class="row-actions">
+                    <Button onClick={() => void rotate(k)}>Replace</Button>
+                    <Button variant="danger" onClick={() => void revoke(k)}>Remove</Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}</Pages>
         )
       )}</Loading>
-      <form class="toolbar" onSubmit={onSubmit}>
-        {error && <Notice tone="error">{error}</Notice>}
-        <Field label="New key name" value={name} onValue={setName} required placeholder="e.g. Website" />
-        <Checkbox label="Can make changes" checked={write} onChecked={setWrite} />
-        <Button type="submit" busy={busy}>Make key</Button>
-      </form>
+      {adding && <KeyBox onClose={() => setAdding(false)} onMade={(token) => { setMade(token); setAdding(false); reload(); }} />}
     </section>
+  );
+}
+
+function KeyBox({ onMade, onClose }: { onMade: (token: string) => void; onClose: () => void }) {
+  const [name, setName] = useState('');
+  const [write, setWrite] = useState(true);
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    onMade((await api<{ token: string }>('/api-keys', 'POST', { name, scopes: write ? ['read', 'write'] : ['read'] })).token);
+  });
+  return (
+    <FormBox title="New API key" action="Make key" busy={busy} error={error} onSubmit={onSubmit} onClose={onClose}>
+      <Field label="What it’s for" value={name} onValue={setName} required placeholder="e.g. Website" />
+      <Checkbox label="Can make changes" checked={write} onChecked={setWrite} />
+    </FormBox>
   );
 }

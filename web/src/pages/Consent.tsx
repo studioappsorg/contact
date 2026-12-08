@@ -2,7 +2,7 @@
 
 import { useState } from 'preact/hooks';
 import { api, type Consent, type ConsentChange } from '../api';
-import { Button, formatDate, Loading, Notice, useLoad } from '../ui';
+import { Button, describe, formatDate, Loading, Notice, useLoad } from '../ui';
 
 const LABELS: Record<ConsentChange['field'], string> = {
   do_not_contact: 'Do not contact',
@@ -28,7 +28,7 @@ export function ConsentCard({ personId, onChange }: { personId: string; onChange
       reload();
       onChange?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(describe(e));
     } finally {
       setBusy(false);
     }

@@ -32,7 +32,7 @@ function EmailForm({ initial, onSaved }: { initial: SmtpSettings; onSaved: () =>
   return (
     <form class="card form-card" onSubmit={save.onSubmit}>
       <h2>Email sending</h2>
-      <p class="muted small">The mail server Contact sends through: daily digests now, and email to clients from your own address later. Any SMTP service works (your email provider, Postmark, Mailgun, SMTP2GO, AuthSMTP…).</p>
+      <p class="muted small">The mail server Contact sends through. Your email provider, or a service like Postmark or SMTP2GO, gives you these details.</p>
       {initial.hub.through_hub && (
         <Notice>
           StudioHub sends Contact's own email, such as daily digests{initial.hub.from_email ? `, from ${initial.hub.from_email}` : ''}. <FromHub href={initial.hub.change_url} />{' '}

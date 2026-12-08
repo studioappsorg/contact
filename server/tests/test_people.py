@@ -98,6 +98,40 @@ def test_list_search_and_paging(client: TestClient, auth: dict[str, str], person
     assert recent[0]["name"] == "Phone Person"
 
 
+def test_numbered_pages(client: TestClient, auth: dict[str, str], person: Make) -> None:
+    """With `offset`: that part of the list, and how many there are. Without it, as it always was."""
+
+    def get(path: str) -> Any:
+        r = client.get(f"/api/v1/{path}", headers=auth)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    people = [person(f"{first} Adams") for first in ("Amy", "Bob", "Cara", "Dan", "Eve")]
+    page = get("people?limit=2&offset=2")
+    assert [p["name"] for p in page["data"]] == ["Cara Adams", "Dan Adams"] and page["total"] == 5
+    assert get("people?limit=2&offset=4&q=adams")["total"] == 5 and get("people?q=bob&offset=0")["total"] == 1
+    assert get("people?offset=9") == {"data": [], "next_cursor": None, "total": 5}
+    assert set(get("people?limit=2")) == {"data", "next_cursor"}
+    # `offset` wins over a cursor.
+    cursor = get("people?limit=2")["next_cursor"]
+    assert get(f"people?limit=2&offset=0&cursor={cursor}")["data"][0]["name"] == "Amy Adams"
+    assert client.get("/api/v1/people?offset=-1", headers=auth).status_code == 422
+
+    who = people[0]["id"]
+    for n in range(3):
+        client.post("/api/v1/organisations", json={"name": f"Org {n}"}, headers=auth)
+        client.post("/api/v1/deals", json={"title": f"Deal {n}", "person_id": who}, headers=auth)
+        client.post("/api/v1/activities", json={"body": f"Note {n}", "person_id": who}, headers=auth)
+    orgs = get("organisations?limit=2&offset=2")
+    assert [o["name"] for o in orgs["data"]] == ["Org 2"] and orgs["total"] == 3
+    deals = get("deals?limit=1&offset=1")
+    assert len(deals["data"]) == 1 and deals["total"] == 3
+    notes = get(f"people/{who}/timeline?types=note&limit=2&offset=2")
+    assert [a["body"] for a in notes["data"]] == ["Note 0"] and notes["total"] == 3
+    for path in ("organisations", "deals", f"people/{who}/timeline"):
+        assert "total" not in get(path)
+
+
 def test_idempotent_create(client: TestClient, auth: dict[str, str]) -> None:
     headers = auth | {"Idempotency-Key": "abc"}
     a = client.post("/api/v1/people", json={"first_name": "Once"}, headers=headers)

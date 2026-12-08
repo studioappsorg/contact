@@ -285,14 +285,14 @@ def list_organisations(
     direction = "DESC" if descending else "ASC"
     rows = conn.execute(
         f"SELECT o.id, o.sort_name, o.updated_at FROM organisations o WHERE {where}{clause}"
-        f" ORDER BY {', '.join(f'{c} {direction}' for c in columns)} LIMIT ?",
-        (*params, *extra, page.limit + 1),
+        f" ORDER BY {', '.join(f'{c} {direction}' for c in columns)} LIMIT ? OFFSET ?",
+        (*params, *extra, *page.window),
     ).fetchall()
     items = [summary(conn, r["id"]) | {"sort_name": r["sort_name"]} for r in rows]
     result = page.result(items, key)
     for item in result["data"]:
         item.pop("sort_name", None)
-    return result
+    return result | page.total(conn, f"organisations o WHERE {where}", params)
 
 
 FILTERS["tag"] = lambda value: (

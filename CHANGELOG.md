@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.0
+
+An app, not a web site: on a computer the window doesn't scroll.
+
+- **Side panels on every screen:** what to do next and what's coming up on the left, How to on the
+  right. Help moves there from the menu, and the getting-started list to the left.
+- **Tabs.** Settings is Business, Email, Stages and fields, Studio apps, Website, Webhooks and keys,
+  and Backups. A person, an organisation, a deal and a sequence have tabs too, and so do Today,
+  People, Deals and your email. Old addresses still work.
+- **Boxes** for adding and changing people, organisations, deals, sequences and their steps, tasks,
+  notes and calls, emails, filters, rules, webhooks, keys and users. Longer ones go a step at a
+  time, and ask before losing what you typed.
+- **Our own "Are you sure?" boxes** in place of the browser's. Merging duplicates, suspending an
+  account and stopping someone's sequence now ask too.
+- **Pages** in place of "Show more". `GET /people`, `/organisations`, `/deals` and the timelines
+  take an `offset`, and then give a `total`. Without it they answer as before.
+- **The deals board fits the window**; a long column scrolls by itself. Importing goes a step at a time.
+- **Behind StudioHub,** Users leaves the menu, and email set-up leaves Settings, unless clients'
+  email already goes through a mail server set up there.
+- Uses the shared kit, `@studioapps/ui` 0.3.0.
+- **Fixed:** a deal's value couldn't have cents. Searching from the top of the People screen did nothing.
+
 ## 0.3.0
 
 - CI checks every address against studio-checks, as the other apps do.

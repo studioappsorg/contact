@@ -370,7 +370,7 @@ def enrol(conn: sqlite3.Connection, who: Principal | None, body: EnrolIn) -> dic
         raise ProblemError(422, "sender-needed", "Say whose email the sequence sends from", "Send sender_user_id.")
     if _has_email_steps(step_list) and email.config_for(conn, sender) is None:
         raise ProblemError(
-            409, "no-mail-account", "Set up email first", "The sender needs email set up (Your login → Email)."
+            409, "no-mail-account", "Set up email first", "The sender needs email set up (under Your email)."
         )
     result: dict[str, Any] = {"enrolled": [], "skipped": []}
     for person_id in dict.fromkeys(body.person_ids):

@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, type Deal, type MailAccount, type Person, type Snippet } from './api';
+import { ask, askFor, FormBox } from './box';
 import { announceTasks } from './tasks';
 import { Link } from './router';
-import { Button, Notice } from './ui';
+import { describe, Notice } from './ui';
 
 export interface ComposeStart {
   subject?: string;
@@ -36,7 +37,7 @@ export function Compose({ person, start, onClose, onSent }: {
     void api<MailAccount>('/mail-account').then(setAccount).catch(() => undefined);
     void api<{ data: Snippet[] }>('/snippets').then((r) => setSnippets(r.data)).catch(() => undefined);
     void api<{ data: Deal[] }>(`/people/${person.id}/deals`).then((r) => setDeals(r.data.filter((d) => d.status === 'open'))).catch(() => undefined);
-    bodyRef.current?.focus();
+    if (start.in_reply_to) bodyRef.current?.focus();
   }, []);
 
   const insert = (key: string) => {
@@ -54,10 +55,14 @@ export function Compose({ person, start, onClose, onSent }: {
     setBody(body ? `${body}\n\n${s.body}` : s.body);
   };
   const saveSnippet = async () => {
-    const name = prompt('Name this snippet', subject || 'My snippet');
-    if (!name?.trim()) return;
-    const s = await api<Snippet>('/snippets', 'POST', { name: name.trim(), subject, body, shared: true });
-    setSnippets([...snippets, s]);
+    const name = await askFor({ title: 'Save as a snippet', label: 'Name it', yes: 'Save snippet', value: subject || 'My snippet' });
+    if (!name) return;
+    try {
+      const s = await api<Snippet>('/snippets', 'POST', { name, subject, body, shared: true });
+      setSnippets([...snippets, s]);
+    } catch (e) {
+      setError(describe(e));
+    }
   };
   const send = async () => {
     setBusy(true); setError(null);
@@ -69,22 +74,24 @@ export function Compose({ person, start, onClose, onSent }: {
       announceTasks();
       onSent();
     } catch (e) {
-      setError(e instanceof Error ? (e as { summary?: string }).summary ?? e.message : String(e));
+      setError(describe(e));
     } finally {
       setBusy(false);
     }
   };
 
+  const close = async () => {
+    const typed = body !== (start.body ?? '');
+    if (!typed || (await ask('Close without sending?', 'Close it', 'What you wrote will be lost.'))) onClose();
+  };
   const blocked = !person.consent.can_email;
   return (
-    <section class="card compose" aria-label="Write an email">
-      <header class="compose__head">
-        <h2 class="card__title">Email {person.name}</h2>
-        <button type="button" class="icon-btn" aria-label="Close" onClick={onClose}>✕</button>
-      </header>
+    <FormBox title={`Email ${person.name}`} action="Send" busy={busy} error={error} onClose={() => void close()}
+             disabled={blocked || !account?.configured || !subject.trim() || !body.trim() || !to}
+             onSubmit={(e) => { e.preventDefault(); void send(); }}>
       {blocked && <Notice tone="error">{person.name} asked not to be {person.consent.do_not_contact ? 'contacted' : 'emailed'}.</Notice>}
       {account && !account.configured && (
-        <Notice>Set up your email first, so messages come from your own address. <Link href="/account">Your login → Email</Link></Notice>
+        <Notice>Emails come from your own address, so that’s needed first. <Link href="/account/email">Set up your email</Link></Notice>
       )}
       <div class="compose__row">
         <label>To
@@ -114,11 +121,6 @@ export function Compose({ person, start, onClose, onSent }: {
         <button type="button" class="link-btn small" disabled={!body.trim()} onClick={() => void saveSnippet()}>Save as snippet</button>
         <span class="muted small compose__sig">{account?.signature ? 'Your signature is added.' : ''}</span>
       </div>
-      {error && <Notice tone="error">{error}</Notice>}
-      <div class="actions">
-        <Button variant="primary" busy={busy} disabled={blocked || !account?.configured || !subject.trim() || !body.trim() || !to} onClick={() => void send()}>Send</Button>
-        <Button onClick={onClose}>Cancel</Button>
-      </div>
-    </section>
+    </FormBox>
   );
 }

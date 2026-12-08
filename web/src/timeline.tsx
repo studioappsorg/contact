@@ -1,17 +1,19 @@
-/** The activity timeline with its quick-log bar: Note · Call · Meeting. */
+/** The activity timeline: a page at a time, with boxes for logging a note, call or meeting. */
 
+import { Modal, ServerPages } from '@studioapps/ui';
 import { useEffect, useState } from 'preact/hooks';
 import { tasksChanged } from './tasks';
 import { api, type Activity, type ActivityType } from './api';
 import { openApp } from './apps';
+import { ask, FormBox } from './box';
 import { Link } from './router';
-import { Button, formatDate, Notice, usePaged } from './ui';
+import { Button, describe, EmptyState, Field, formatDate, Select, TextArea, useSubmit } from './ui';
 
 const ICONS: Record<ActivityType, string> = {
   note: '✎', call: '☏', meeting: '◷', email: '✉', task: '✓', system: '•', external: '↗',
 };
 const FILTERS: Array<[string, string]> = [
-  ['', 'All'], ['note', 'Notes'], ['call', 'Calls'], ['meeting', 'Meetings'], ['email', 'Emails'],
+  ['', 'Everything'], ['note', 'Notes'], ['call', 'Calls'], ['meeting', 'Meetings'], ['email', 'Emails'],
   ['task', 'Tasks'], ['external', 'Other apps'], ['system', 'Changes'],
 ];
 const APP_NAMES: Record<string, string> = {
@@ -31,6 +33,8 @@ function localNow(): string {
   return d.toISOString().slice(0, 16);
 }
 
+type Log = 'note' | 'call' | 'meeting';
+
 export function Timeline({ path, links, showPerson = false, onChange, refreshKey = '', onReply }: {
   path: string; links: TimelineLinks; showPerson?: boolean; onChange?: () => void;
   /** Reply to an email entry (person pages). */
@@ -39,140 +43,129 @@ export function Timeline({ path, links, showPerson = false, onChange, refreshKey
   refreshKey?: string;
 }) {
   const [filter, setFilter] = useState('');
-  const [version, setVersion] = useState(0);
-  const list = usePaged<Activity>(`${path}?types=${filter}&v=${version}-${encodeURIComponent(refreshKey)}`, 25);
-  const refresh = () => { setVersion((v) => v + 1); onChange?.(); };
+  const [again, setAgain] = useState(0);
+  const [logging, setLogging] = useState<Log | null>(null);
+  const [open, setOpen] = useState<Activity | null>(null);
+  const reread = () => setAgain((n) => n + 1);
+  const changed = () => { setLogging(null); setOpen(null); reread(); onChange?.(); };
+  useEffect(reread, [refreshKey]);
   useEffect(() => {
-    const again = () => setVersion((v) => v + 1);
-    tasksChanged.addEventListener('change', again);
-    return () => tasksChanged.removeEventListener('change', again);
+    tasksChanged.addEventListener('change', reread);
+    return () => tasksChanged.removeEventListener('change', reread);
   }, []);
   return (
-    <section class="card timeline">
-      <QuickLog links={links} onLogged={refresh} />
-      <div class="chips" role="tablist" aria-label="Show">
-        {FILTERS.map(([value, label]) => (
-          <button key={value} type="button" role="tab" aria-selected={filter === value}
-                  class={`chip${filter === value ? ' is-active' : ''}`} onClick={() => setFilter(value)}>{label}</button>
-        ))}
+    <>
+      <div class="toolbar toolbar--plain">
+        <Button variant="primary" onClick={() => setLogging('note')}>Add note</Button>
+        <Button onClick={() => setLogging('call')}>Log call</Button>
+        <Button onClick={() => setLogging('meeting')}>Log meeting</Button>
+        <select class="toolbar__end" value={filter} aria-label="Show" onChange={(e) => setFilter(e.currentTarget.value)}>
+          {FILTERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
       </div>
-      {list.error && <Notice tone="error">{list.error}</Notice>}
-      {list.state === 'loading' && <p class="muted">Loading…</p>}
-      {list.state === 'ready' && list.items.length === 0 && <p class="muted timeline__empty">Nothing here yet.</p>}
-      <ol class="timeline__list">
-        {list.items.map((a) => <Entry key={a.id} activity={a} showPerson={showPerson} onChanged={refresh} onReply={onReply} />)}
-      </ol>
-      {list.hasMore && <div class="more"><Button busy={list.loadingMore} onClick={list.more}>Show older</Button></div>}
-    </section>
+      <ServerPages<Activity> of={`${path} ${filter}`} again={again} row={72} head={24} problem={describe}
+                             load={(limit, offset) => api(`${path}?types=${filter}&limit=${limit}&offset=${offset}`)}
+                             empty={<EmptyState title="Nothing here yet"><p>Notes, calls, emails and what happens in the other apps show here.</p></EmptyState>}>
+        {(shown) => (
+          <ol class="card timeline__list">
+            {shown.map((a) => <Entry key={a.id} activity={a} showPerson={showPerson} onOpen={() => setOpen(a)} />)}
+          </ol>
+        )}
+      </ServerPages>
+      {logging && <LogBox type={logging} links={links} onClose={() => setLogging(null)} onLogged={changed} />}
+      {open && <EntryBox key={open.id} activity={open} onClose={() => setOpen(null)} onChanged={changed}
+                         onReply={onReply && (() => { setOpen(null); onReply(open); })} />}
+    </>
   );
 }
 
-function QuickLog({ links, onLogged }: { links: TimelineLinks; onLogged: () => void }) {
-  const [type, setType] = useState<'note' | 'call' | 'meeting'>('note');
+const LOG_TITLES: Record<Log, string> = { note: 'Add a note', call: 'Log a call', meeting: 'Log a meeting' };
+
+function LogBox({ type, links, onLogged, onClose }: { type: Log; links: TimelineLinks; onLogged: () => void; onClose: () => void }) {
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [when, setWhen] = useState(localNow());
   const [whenChanged, setWhenChanged] = useState(false);
   const [duration, setDuration] = useState('');
   const [direction, setDirection] = useState<'out' | 'in'>('out');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const save = async (event: Event) => {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await api('/activities', 'POST', {
-        type, subject, body, ...links,
-        occurred_at: whenChanged ? new Date(when).toISOString() : null,
-        duration_minutes: duration ? Number(duration) : null,
-        direction: type === 'call' ? direction : null,
-      });
-      setSubject(''); setBody(''); setDuration(''); setWhen(localNow()); setWhenChanged(false);
-      onLogged();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    await api('/activities', 'POST', {
+      type, subject, body, ...links,
+      occurred_at: whenChanged && when ? new Date(when).toISOString() : null,
+      duration_minutes: duration ? Number(duration) : null,
+      direction: type === 'call' ? direction : null,
+    });
+    onLogged();
+  });
   return (
-    <form class="quick-log" onSubmit={(e) => void save(e)}>
-      <div class="segmented" role="tablist" aria-label="Log a">
-        {(['note', 'call', 'meeting'] as const).map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={type === t} class={type === t ? 'is-active' : ''}
-                  onClick={() => setType(t)}>{ICONS[t]} {t[0]!.toUpperCase() + t.slice(1)}</button>
-        ))}
+    <FormBox title={LOG_TITLES[type]} action="Save" busy={busy} error={error} disabled={!(subject.trim() || body.trim())} onSubmit={onSubmit} onClose={onClose}>
+      {type !== 'note' && <Field label="What it was about" value={subject} onValue={setSubject} />}
+      <TextArea label={type === 'note' ? 'Note' : 'Anything to remember'} value={body} onValue={setBody} rows={5} />
+      <div class="form-grid">
+        <label class="field"><span>When</span><input type="datetime-local" value={when} onInput={(e) => { setWhen(e.currentTarget.value); setWhenChanged(true); }} /></label>
+        {type !== 'note' && <Field label="How many minutes" type="number" min={0} value={duration} onValue={setDuration} placeholder="Optional" />}
+        {type === 'call' && <Select label="Who called" value={direction} onValue={(d) => setDirection(d as 'in' | 'out')} options={[['out', 'I called them'], ['in', 'They called me']]} />}
       </div>
-      {type !== 'note' && (
-        <input class="quick-log__subject" value={subject} onInput={(e) => setSubject(e.currentTarget.value)}
-               placeholder={type === 'call' ? 'What was the call about?' : 'Meeting title'} aria-label="Subject" />
-      )}
-      <textarea rows={type === 'note' ? 3 : 2} value={body} onInput={(e) => setBody(e.currentTarget.value)} aria-label="Details"
-                placeholder={type === 'note' ? 'Write a note…' : 'Notes from it (optional)'} />
-      <div class="quick-log__row">
-        <label class="small">When <input type="datetime-local" value={when} onInput={(e) => { setWhen(e.currentTarget.value); setWhenChanged(true); }} /></label>
-        {type !== 'note' && (
-          <label class="small">Minutes <input type="number" min="0" class="quick-log__minutes" value={duration}
-                                               onInput={(e) => setDuration(e.currentTarget.value)} /></label>
-        )}
-        {type === 'call' && (
-          <select value={direction} onChange={(e) => setDirection(e.currentTarget.value as 'in' | 'out')} aria-label="Direction">
-            <option value="out">I called them</option>
-            <option value="in">They called</option>
-          </select>
-        )}
-        <Button type="submit" variant="primary" busy={busy} disabled={!(subject.trim() || body.trim())}>
-          Log {type}
-        </Button>
-      </div>
-      {error && <Notice tone="error">{error}</Notice>}
-    </form>
+    </FormBox>
   );
 }
 
-function Entry({ activity: a, showPerson, onChanged, onReply }: {
-  activity: Activity; showPerson: boolean; onChanged: () => void; onReply?: (a: Activity) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [body, setBody] = useState(a.body);
-  const [subject, setSubject] = useState(a.subject);
-  const save = async () => {
-    await api(`/activities/${a.id}`, 'PATCH', { body, subject });
-    setEditing(false);
-    onChanged();
-  };
-  const remove = async () => {
-    if (!confirm('Delete this entry?')) return;
-    await api(`/activities/${a.id}`, 'DELETE');
-    onChanged();
-  };
-  const appName = APP_NAMES[a.source_app];
+const titleOf = (a: Activity) => a.subject || (a.type === 'note' ? 'Note' : a.type[0]!.toUpperCase() + a.type.slice(1));
+const wayOf = (a: Activity) =>
+  a.type === 'email' && a.direction ? (a.direction === 'in' ? 'received' : 'sent')
+    : a.type === 'call' && a.direction ? (a.direction === 'in' ? 'they called' : 'you called') : '';
+
+function Entry({ activity: a, showPerson, onOpen }: { activity: Activity; showPerson: boolean; onOpen: () => void }) {
   return (
     <li class={`entry entry--${a.type}`}>
       <span class="entry__icon" aria-hidden="true">{ICONS[a.type]}</span>
       <div class="entry__main">
         <div class="entry__head">
-          <strong>{a.subject || (a.type === 'note' ? 'Note' : a.type[0]!.toUpperCase() + a.type.slice(1))}</strong>
-          {(a.type === 'call' || a.type === 'email') && a.direction && <span class="muted small">{a.type === 'email' ? (a.direction === 'in' ? 'received' : 'sent') : a.direction === 'in' ? 'incoming' : 'outgoing'}</span>}
-          {a.duration_minutes ? <span class="muted small">{a.duration_minutes} min</span> : null}
+          <button type="button" class="entry__open" onClick={onOpen}>{titleOf(a)}</button>
           {showPerson && a.person && <span class="small">with <Link href={`/people/${a.person.id}`}>{a.person.name}</Link></span>}
           {a.deal && <span class="small">· <Link href={`/deals/${a.deal.id}`}>{a.deal.title}</Link></span>}
         </div>
-        {editing ? (
-          <div class="form">
-            {a.type !== 'note' && <input value={subject} onInput={(e) => setSubject(e.currentTarget.value)} aria-label="Subject" />}
-            <textarea rows={3} value={body} onInput={(e) => setBody(e.currentTarget.value)} aria-label="Details" />
-            <div class="actions"><Button variant="primary" onClick={() => void save()}>Save</Button><Button onClick={() => setEditing(false)}>Cancel</Button></div>
-          </div>
-        ) : a.body && <p class="pre entry__body">{a.body}</p>}
-        <div class="entry__meta muted small">
-          {a.user_name} · {formatDate(a.occurred_at)}
-          {appName && a.source_url && <> · <button type="button" class="link-btn" onClick={() => openApp(a.source_app, a.source_url)}>Open in {appName}</button></>}
-          {a.type === 'email' && onReply && <> · <button type="button" class="link-btn" onClick={() => onReply(a)}>Reply</button></>}
-          {a.editable && !editing && <> · <button type="button" class="link-btn" onClick={() => setEditing(true)}>Edit</button> · <button type="button" class="link-btn" onClick={() => void remove()}>Delete</button></>}
-        </div>
+        {a.body && <p class="entry__body">{a.body}</p>}
+        <div class="entry__meta muted small">{[a.user_name, formatDate(a.occurred_at), wayOf(a), a.duration_minutes ? `${a.duration_minutes} min` : ''].filter(Boolean).join(' · ')}</div>
       </div>
     </li>
+  );
+}
+
+/** All of one entry. Notes, calls and meetings can be changed here. */
+function EntryBox({ activity: a, onChanged, onClose, onReply }: { activity: Activity; onChanged: () => void; onClose: () => void; onReply?: () => void }) {
+  const [body, setBody] = useState(a.body);
+  const [subject, setSubject] = useState(a.subject);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    await api(`/activities/${a.id}`, 'PATCH', { body, subject });
+    onChanged();
+  });
+  const remove = async () => {
+    if (!(await ask('Delete this entry?', 'Delete it'))) return;
+    api(`/activities/${a.id}`, 'DELETE').then(onChanged).catch((e: unknown) => setProblem(describe(e)));
+  };
+  const meta = [a.user_name, formatDate(a.occurred_at), wayOf(a)].filter(Boolean).join(' · ');
+  if (a.editable) {
+    return (
+      <FormBox title={titleOf(a)} intro={meta} action="Save" busy={busy} error={error ?? problem} onSubmit={onSubmit} onClose={onClose}
+               extra={<Button variant="danger" onClick={() => void remove()}>Delete</Button>}>
+        {a.type !== 'note' && <Field label="What it was about" value={subject} onValue={setSubject} />}
+        <TextArea label={a.type === 'note' ? 'Note' : 'Anything to remember'} value={body} onValue={setBody} rows={8} />
+      </FormBox>
+    );
+  }
+  const app = APP_NAMES[a.source_app];
+  return (
+    <Modal title={titleOf(a)} intro={meta} onClose={onClose}>
+      {a.body && <div class="ui-modal__body"><p class="pre">{a.body}</p></div>}
+      <div class="ui-modal__foot">
+        <Button onClick={onClose}>Close</Button>
+        <span class="row-actions">
+          {app && a.source_url && <Button onClick={() => openApp(a.source_app, a.source_url)}>Open in {app}</Button>}
+          {a.type === 'email' && onReply && <Button variant="primary" onClick={onReply}>Reply</Button>}
+        </span>
+      </div>
+    </Modal>
   );
 }

@@ -2,30 +2,29 @@
 
 import { useState } from 'preact/hooks';
 import { api, type Address, type EmailEntry, type FieldValue, type OrgRef, type Organisation, type Person, type PhoneEntry } from '../api';
+import { StepBox } from '../box';
 import { FieldInputs, OrganisationPicker, TagInput } from '../components';
-import { useDirty, useFields, useMembers, useStages, useTitle } from '../hooks';
-import { Link, navigate, useQuery } from '../router';
+import { useDirty, useFields, useMembers, useStages } from '../hooks';
+import { navigate, useQuery } from '../router';
 import { useSession } from '../session';
-import { Button, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
+import { Button, Field, Select, TextArea, useLoad, useSubmit } from '../ui';
 
 const EMPTY_ADDRESS: Address = { label: 'work', line1: '', line2: '', city: '', region: '', postcode: '', country: '' };
 
-export function NewPerson() {
-  useTitle('Add person');
-  const orgId = useQuery().get('organisation');
+/** Adding someone. At /people/new?organisation=…, they start in that organisation. */
+export function NewPersonBox({ organisation, onClose }: { organisation?: OrgRef; onClose: () => void }) {
+  const asked = useQuery().get('organisation');
+  const orgId = organisation ? null : asked;
   const [result] = useLoad(() => (orgId ? api<Organisation>(`/organisations/${orgId}`) : Promise.resolve(null)), [orgId]);
-  return <Loading result={result}>{() => result.state === 'ready' && (
-    <PersonForm person={null} initialOrgs={result.data ? [{ id: result.data.id, name: result.data.name, role: '' }] : []} />
-  )}</Loading>;
+  if (result.state === 'loading') return null;
+  const found = result.state === 'ready' && result.data ? { id: result.data.id, name: result.data.name, role: '' } : organisation;
+  return <PersonBox person={null} initialOrgs={found ? [found] : []} onClose={onClose}
+                    onSaved={(saved) => navigate(`/people/${saved.id}`, { replace: !organisation })} />;
 }
 
-export function EditPerson({ id }: { id: string }) {
-  const [result] = useLoad(() => api<Person>(`/people/${id}`), [id]);
-  useTitle(result.state === 'ready' ? `Edit ${result.data.name}` : 'Edit person');
-  return <Loading result={result}>{() => result.state === 'ready' && <PersonForm person={result.data} />}</Loading>;
-}
-
-function PersonForm({ person, initialOrgs = [] }: { person: Person | null; initialOrgs?: OrgRef[] }) {
+export function PersonBox({ person, initialOrgs = [], onSaved, onClose }: {
+  person: Person | null; initialOrgs?: OrgRef[]; onSaved: (saved: Person) => void; onClose: () => void;
+}) {
   const { session } = useSession();
   const members = useMembers();
   const [first, setFirst] = useState(person?.first_name ?? '');
@@ -64,27 +63,18 @@ function PersonForm({ person, initialOrgs = [] }: { person: Person | null; initi
       ? await api<Person>(`/people/${person.id}`, 'PATCH', body)
       : await api<Person>('/people', 'POST', body);
     setTouched(false);
-    navigate(`/people/${saved.id}`, { replace: !person });
+    onSaved(saved);
   });
 
-  return (
+  const name = () => (
     <>
-      <div class="crumbs"><Link href={person ? `/people/${person.id}` : '/people'}>← {person ? person.name : 'People'}</Link></div>
-      <PageHeader title={person ? `Edit ${person.name}` : 'Add a person'} />
-      <form class="form person-form" onSubmit={onSubmit}>
-        {error && <Notice tone="error">{error}</Notice>}
-        <div class="card form-card">
-          <h2>Name</h2>
           <div class="form-grid">
             <Field label="First name" value={first} onValue={mark(setFirst)} autoComplete="off" />
             <Field label="Last name" value={last} onValue={mark(setLast)} autoComplete="off" />
             <Field label="Call them" value={display} onValue={mark(setDisplay)} hint="Optional: how their name shows (e.g. a nickname)." />
             <Field label="Job title" value={job} onValue={mark(setJob)} />
           </div>
-        </div>
-
-        <div class="card form-card">
-          <h2>Organisations</h2>
+          <div class="field"><span>Organisations</span>
           {orgs.map((o, i) => (
             <div class="repeat__row" key={o.id}>
               <strong class="repeat__name">{o.name}</strong>
@@ -98,10 +88,11 @@ function PersonForm({ person, initialOrgs = [] }: { person: Person | null; initi
                               onPick={(o) => mark(setOrgs)([...orgs, { id: o.id, name: o.name, role: '' }])}
                               onCreate={(name) => void api<Organisation>('/organisations', 'POST', { name })
                                 .then((o) => mark(setOrgs)([...orgs, { id: o.id, name: o.name, role: '' }]))} />
-        </div>
-
-        <div class="card form-card">
-          <h2>Email and phone</h2>
+          </div>
+    </>
+  );
+  const reach = () => (
+    <>
           <Repeat items={emails} onItems={mark(setEmails)} blank={{ email: '', label: 'work', is_primary: false }} addLabel="Add email"
                   render={(e, set) => (
                     <>
@@ -119,10 +110,10 @@ function PersonForm({ person, initialOrgs = [] }: { person: Person | null; initi
                     </>
                   )} />
           <p class="hint">The first of each is used by default. Use ↑ to make another one first.</p>
-        </div>
-
-        <div class="card form-card">
-          <h2>Addresses</h2>
+    </>
+  );
+  const where = () => (
+    <>
           {addresses.map((a, i) => (
             <div class="inset" key={i}>
               <div class="form-grid">
@@ -141,10 +132,10 @@ function PersonForm({ person, initialOrgs = [] }: { person: Person | null; initi
             </div>
           ))}
           <div><Button onClick={() => mark(setAddresses)([...addresses, { ...EMPTY_ADDRESS }])}>Add address</Button></div>
-        </div>
-
-        <div class="card form-card">
-          <h2>More</h2>
+    </>
+  );
+  const more = () => (
+    <>
           <div class="form-grid">
             <Select label="Stage" value={stageId} onValue={mark(setStageId)}
                     options={[['', 'No stage'], ...stages.map((s): [string, string] => [s.id, s.name])]} />
@@ -157,14 +148,12 @@ function PersonForm({ person, initialOrgs = [] }: { person: Person | null; initi
           <FieldInputs fields={fields} values={fieldValues} onValues={mark(setFieldValues)} />
           <TextArea label="Background" value={notes} onValue={mark(setNotes)} rows={4}
                     hint="Lasting things worth knowing. Log calls, meetings and day-to-day notes on their timeline." />
-        </div>
-
-        <div class="actions">
-          <Button type="submit" variant="primary" busy={busy}>{person ? 'Save changes' : 'Add person'}</Button>
-          <Button onClick={() => navigate(person ? `/people/${person.id}` : '/people')}>Cancel</Button>
-        </div>
-      </form>
     </>
+  );
+  return (
+    <StepBox title={person ? `Edit ${person.name}` : 'Add a person'} action={person ? 'Save' : 'Add person'} isNew={!person}
+             steps={[['Name', name], ['Email and phone', reach], ['Address', where], ['More', more]]}
+             dirty={touched} busy={busy} error={error} onSubmit={onSubmit} onClose={onClose} />
   );
 }
 

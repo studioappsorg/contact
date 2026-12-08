@@ -3,6 +3,7 @@
 import { useState } from 'preact/hooks';
 import { api, type CustomField, type FilterDefinition, type FilterRule, type SavedFilter, type Stage } from './api';
 import { useFields, useMembers, useStages } from './hooks';
+import { FormBox } from './box';
 import { Button } from './ui';
 
 interface FieldDef {
@@ -48,8 +49,9 @@ function fieldDefs(fields: CustomField[]): FieldDef[] {
 
 const CONSENT: Array<[string, string]> = [['can_email', 'can be emailed'], ['do_not_contact', 'do not contact'], ['do_not_email', 'do not email'], ['granted', 'agreed to marketing'], ['withdrawn', 'withdrew from marketing']];
 
-export function FilterBuilder({ value, onApply, onSave }: {
-  value: FilterDefinition; onApply: (d: FilterDefinition) => void; onSave: (d: FilterDefinition) => void;
+/** In a box: which people to show. */
+export function FilterBox({ value, onApply, onSave, onClose }: {
+  value: FilterDefinition; onApply: (d: FilterDefinition) => void; onSave: (d: FilterDefinition) => void; onClose: () => void;
 }) {
   const fields = useFields('person');
   const stages = useStages();
@@ -58,7 +60,11 @@ export function FilterBuilder({ value, onApply, onSave }: {
   const [draft, setDraft] = useState<FilterDefinition>(value.rules.length ? value : { match: 'all', rules: [{ field: 'stage', op: 'is', value: '' }] });
   const set = (i: number, rule: FilterRule) => setDraft({ ...draft, rules: draft.rules.map((r, j) => (j === i ? rule : r)) });
   return (
-    <div class="card filter-builder">
+    <FormBox title="Filter people" action="Show them" onClose={onClose} onSubmit={(e) => { e.preventDefault(); onApply(draft); }}
+             extra={<>
+               {value.rules.length > 0 && <Button onClick={() => onApply({ match: 'all', rules: [] })}>Clear</Button>}
+               <Button disabled={!draft.rules.length} onClick={() => onSave(draft)}>Save as…</Button>
+             </>}>
       <div class="filter-builder__match">
         Show people matching
         <select value={draft.match} onChange={(e) => setDraft({ ...draft, match: e.currentTarget.value as 'all' | 'any' })} aria-label="Match">
@@ -87,11 +93,8 @@ export function FilterBuilder({ value, onApply, onSave }: {
       })}
       <div class="actions">
         <Button onClick={() => setDraft({ ...draft, rules: [...draft.rules, { field: 'stage', op: 'is', value: '' }] })}>Add condition</Button>
-        <Button variant="primary" onClick={() => onApply(draft)}>Apply</Button>
-        <Button onClick={() => onSave(draft)}>Save as…</Button>
-        <Button onClick={() => { setDraft({ match: 'all', rules: [] }); onApply({ match: 'all', rules: [] }); }}>Clear</Button>
       </div>
-    </div>
+    </FormBox>
   );
 }
 

@@ -1,13 +1,15 @@
 /** Tasks: the add-task form, task rows and the panel on record pages. */
 
 import { useEffect, useState } from 'preact/hooks';
+import { Pages } from '@studioapps/ui';
 import { dateLocale } from './accountSettings';
 import { api, type Task } from './api';
+import { ask, askFor, FormBox } from './box';
 import { PersonPicker } from './components';
 import { memberName, useMembers } from './hooks';
 import { Link } from './router';
 import { useSession } from './session';
-import { Button, Notice, useLoad } from './ui';
+import { Button, describe, EmptyState, Field, Loading, Notice, Select, useLoad, useSubmit } from './ui';
 
 /** Fired whenever a task changes, so badges and lists elsewhere refresh. */
 export const tasksChanged = new EventTarget();
@@ -41,7 +43,7 @@ export function TaskRow({ task, onChanged, showLink = true }: { task: Task; onCh
     }
   };
   const remove = async () => {
-    if (!confirm(`Delete “${task.title}”?`)) return;
+    if (!(await ask(`Delete “${task.title}”?`, 'Delete it'))) return;
     await api(`/tasks/${task.id}`, 'DELETE');
     announceTasks();
     onChanged();
@@ -85,8 +87,8 @@ export interface TaskLinks {
   deal_id?: string;
 }
 
-/** Add a task: title, when, who does it, and (when not on a record page) who it's about. */
-export function AddTask({ links, onAdded, pickPerson = false }: { links?: TaskLinks; onAdded: () => void; pickPerson?: boolean }) {
+/** Add a task, in a box: what, when, who does it, and (when not on a record page) who it's about. */
+export function TaskBox({ links, onAdded, onClose }: { links?: TaskLinks; onAdded: () => void; onClose: () => void }) {
   const { session } = useSession();
   const members = useMembers();
   const [title, setTitle] = useState('');
@@ -95,52 +97,41 @@ export function AddTask({ links, onAdded, pickPerson = false }: { links?: TaskLi
   const [assignee, setAssignee] = useState(session.user.id);
   const [priority, setPriority] = useState('normal');
   const [about, setAbout] = useState<{ id: string; name: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: Event) => {
-    e.preventDefault();
-    setBusy(true); setError(null);
-    try {
-      await api('/tasks', 'POST', {
-        title, due_date: date || null, due_time: date && time ? time : null, assignee_user_id: assignee || null, priority,
-        ...links, ...(about ? { person_id: about.id } : {}),
-      });
-      setTitle(''); setDate(''); setTime(''); setAbout(null);
-      announceTasks();
-      onAdded();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    await api('/tasks', 'POST', {
+      title, due_date: date || null, due_time: date && time ? time : null, assignee_user_id: assignee || null, priority,
+      ...links, ...(about ? { person_id: about.id } : {}),
+    });
+    announceTasks();
+    onAdded();
+  });
   return (
-    <form class="add-task" onSubmit={(e) => void submit(e)}>
-      <input class="add-task__title" value={title} onInput={(e) => setTitle(e.currentTarget.value)} placeholder="Add a task…" aria-label="New task" required />
-      <div class="add-task__row">
-        <input type="date" value={date} onInput={(e) => setDate(e.currentTarget.value)} aria-label="Due date" />
-        <input type="time" value={time} disabled={!date} onInput={(e) => setTime(e.currentTarget.value)} aria-label="Due time" />
-        <select value={assignee} onChange={(e) => setAssignee(e.currentTarget.value)} aria-label="Who does it">
-          {members.map((m) => <option key={m.id} value={m.id}>{m.id === session.user.id ? 'Me' : m.name || m.email}</option>)}
-          <option value="">No one</option>
-        </select>
-        <select value={priority} onChange={(e) => setPriority(e.currentTarget.value)} aria-label="Priority">
-          <option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option>
-        </select>
-        {pickPerson && (about
-          ? <span class="tag">{about.name}<button type="button" aria-label="Clear" onClick={() => setAbout(null)}>×</button></span>
-          : <PersonPicker placeholder="About someone? (optional)" onPick={(p) => setAbout({ id: p.id, name: p.name })} />)}
-        <Button type="submit" variant="primary" busy={busy}>Add</Button>
+    <FormBox title="Add a task" action="Add task" busy={busy} error={error} onSubmit={onSubmit} onClose={onClose}>
+      <Field label="What needs doing?" value={title} onValue={setTitle} required placeholder="e.g. Send the quote" />
+      <div class="form-grid">
+        <label class="field"><span>Day</span><input type="date" value={date} onInput={(e) => setDate(e.currentTarget.value)} /></label>
+        <label class="field"><span>Time, if it matters</span><input type="time" value={time} disabled={!date} onInput={(e) => setTime(e.currentTarget.value)} /></label>
+        <Select label="Who does it" value={assignee} onValue={setAssignee}
+                options={[...members.map((m): [string, string] => [m.id, m.id === session.user.id ? 'Me' : m.name || m.email]), ['', 'No one yet']]} />
+        <Select label="How important" value={priority} onValue={setPriority} options={[['normal', 'Normal'], ['high', 'High'], ['low', 'Low']]} />
       </div>
-      {error && <Notice tone="error">{error}</Notice>}
-    </form>
+      {!links && (
+        <div class="field"><span>Who it’s about, if anyone</span>
+          {about
+            ? <span class="tag tag--big">{about.name}<button type="button" aria-label="Clear" onClick={() => setAbout(null)}>×</button></span>
+            : <PersonPicker onPick={(p) => setAbout({ id: p.id, name: p.name })} />}
+        </div>
+      )}
+    </FormBox>
   );
 }
 
-/** Open tasks for a record, with "Follow up in…" buttons. */
+/** Open tasks for a record, with quick follow-ups. */
 export function TasksPanel({ links, query, onChange }: { links: TaskLinks; query: string; onChange?: () => void }) {
   const [result, reload] = useLoad(() => api<{ data: Task[] }>(`/tasks?view=open&${query}`), [query]);
   const [done, setDone] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   useEffect(() => {
     const again = () => reload();
     tasksChanged.addEventListener('change', again);
@@ -148,31 +139,41 @@ export function TasksPanel({ links, query, onChange }: { links: TaskLinks; query
   }, []);
   const changed = () => { reload(); onChange?.(); };
   const followUp = async (days: number) => {
-    const t = await api<Task>('/tasks/follow-up', 'POST', { days, ...links });
-    setDone(`Follow-up set for ${formatDue(t).toLowerCase()}.`);
-    announceTasks();
-    changed();
+    setProblem(null);
+    try {
+      const t = await api<Task>('/tasks/follow-up', 'POST', { days, ...links });
+      const due = formatDue(t);
+      setDone(`Follow-up set for ${['Today', 'Tomorrow'].includes(due) ? due.toLowerCase() : due}.`);
+      announceTasks();
+      changed();
+    } catch (e) {
+      setProblem(describe(e));
+    }
   };
-  const custom = () => {
-    const raw = prompt('Follow up in how many days?', '14');
-    const days = Number(raw);
-    if (raw && Number.isFinite(days) && days >= 0) void followUp(Math.round(days));
+  const custom = async () => {
+    const days = await askFor({ title: 'Follow up later', label: 'In how many days?', yes: 'Set it', value: '14', type: 'number', min: 0, max: 3650 });
+    if (days) void followUp(Math.round(Number(days)));
   };
   return (
-    <section class="card tasks-panel">
-      <h2 class="card__title">Tasks</h2>
-      <div class="follow-up">
+    <>
+      <div class="toolbar toolbar--plain">
         <span class="muted small">Follow up</span>
         <Button onClick={() => void followUp(1)}>Tomorrow</Button>
         <Button onClick={() => void followUp(3)}>In 3 days</Button>
         <Button onClick={() => void followUp(7)}>In a week</Button>
-        <Button onClick={custom}>Other…</Button>
+        <Button onClick={() => void custom()}>Other…</Button>
+        <span class="toolbar__end"><Button variant="primary" onClick={() => setAdding(true)}>Add task</Button></span>
       </div>
+      {problem && <Notice tone="error">{problem}</Notice>}
       {done && <Notice tone="success">{done}</Notice>}
-      {result.state === 'ready' && result.data.data.length > 0 && (
-        <ul class="task-list">{result.data.data.map((t) => <TaskRow key={t.id} task={t} onChanged={changed} showLink={!links.person_id} />)}</ul>
-      )}
-      <AddTask links={links} onAdded={changed} />
-    </section>
+      <Loading result={result}>{() => result.state === 'ready' && (
+        result.data.data.length === 0 ? <EmptyState title="No tasks"><p>Set a follow-up so you don’t forget.</p></EmptyState> : (
+          <Pages items={result.data.data} row={64} head={24}>
+            {(shown) => <ul class="card task-list">{shown.map((t) => <TaskRow key={t.id} task={t} onChanged={changed} showLink={!links.person_id} />)}</ul>}
+          </Pages>
+        )
+      )}</Loading>
+      {adding && <TaskBox links={links} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); changed(); }} />}
+    </>
   );
 }

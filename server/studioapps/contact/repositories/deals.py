@@ -475,10 +475,11 @@ def list_deals(
         params += [organisation_id, organisation_id]
     clause, extra = after_clause(["d.created_at", "d.id"], page.after, descending=True)
     rows = conn.execute(
-        f"SELECT d.* FROM deals d WHERE {where}{clause} ORDER BY d.created_at DESC, d.id DESC LIMIT ?",
-        (*params, *extra, page.limit + 1),
+        f"SELECT d.* FROM deals d WHERE {where}{clause} ORDER BY d.created_at DESC, d.id DESC LIMIT ? OFFSET ?",
+        (*params, *extra, *page.window),
     ).fetchall()
-    return page.result([view_row(conn, r) for r in rows], ["created_at", "id"])
+    result = page.result([view_row(conn, r) for r in rows], ["created_at", "id"])
+    return result | page.total(conn, f"deals d WHERE {where}", params)
 
 
 def for_contact(

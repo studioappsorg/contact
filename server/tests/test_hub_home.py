@@ -109,7 +109,7 @@ def test_owners_hear_when_campaign_cant_be_reached(app: TestClient, behind: Sett
         conn.execute("UPDATE app_connections SET last_error = 'Campaign didn''t accept the API key.'")
     conn.close()
     found = attention(app)["campaign-connection"]
-    assert found["link"] == "/contact/settings" and found["level"] == "urgent"
+    assert found["link"] == "/contact/settings/apps" and found["level"] == "urgent"
     assert attention(app, "usr_ben", "member") == {}
 
 
