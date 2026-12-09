@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.4
+
+- **Records open in a popup over their list**, so closing one leaves you where you were. Their
+  addresses still work.
+
 ## 0.4.3
 
 - **Behind StudioHub, nobody has to set up email.** Emails to clients go through StudioHub, from the
