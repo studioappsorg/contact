@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3
+
+- **Behind StudioHub, nobody has to set up email.** Emails to clients go through StudioHub, from the
+  business's address with your name on it, and replies come to you. Anyone with a mail server of
+  their own in Contact keeps using it.
+
 ## 0.4.2
 
 - Nothing to see: the database, error and StudioHub code every Studio app had a copy of now comes

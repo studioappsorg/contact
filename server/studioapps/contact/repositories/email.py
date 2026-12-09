@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import EmailStr, Field
 
-from .. import audit, mailer
+from .. import audit, hubmail, mailer
 from ..auth import Principal
 from ..db import now, transaction
 from ..errors import ProblemError, not_found
@@ -67,9 +67,14 @@ def _account_row(conn: sqlite3.Connection, user_id: str) -> sqlite3.Row | None:
 
 def public_account(conn: sqlite3.Connection, user_id: str) -> dict[str, Any]:
     row = _account_row(conn, user_id)
+    config = config_for(conn, user_id)
+    through_hub = isinstance(config, hubmail.HubMail)
     if row is None:
         return {
-            "configured": False,
+            "configured": config is not None,
+            "through_hub": through_hub,
+            "from_name": config.from_name if config else "",
+            "from_email": config.from_email if config else "",
             "use_shared": False,
             "port": 587,
             "security": "starttls",
@@ -84,7 +89,8 @@ def public_account(conn: sqlite3.Connection, user_id: str) -> dict[str, Any]:
     data["bcc_self"] = bool(row["bcc_self"])
     data["password_set"] = bool(row["password"])
     data["imap_password_set"] = bool(row["imap_password"])
-    data["configured"] = config_for(conn, user_id) is not None
+    data["configured"] = config is not None
+    data["through_hub"] = through_hub
     data["reads_replies"] = bool(row["imap_host"] and row["imap_username"] and row["imap_password"])
     data["presets"] = PRESETS
     return data
@@ -117,9 +123,15 @@ def save_account(conn: sqlite3.Connection, user_id: str, body: MailAccountIn) ->
 
 
 def config_for(conn: sqlite3.Connection, user_id: str) -> mailer.Smtp | None:
-    """The SMTP settings this login sends with, or None when they can't send yet."""
+    """How this login sends: their own mail server, or behind StudioHub through it. None when
+    they can't send yet."""
     row = _account_row(conn, user_id)
-    if row is None or not row["from_email"]:
+    own = _own_config(conn, row) if row else None
+    return own or hubmail.config_for(conn, user_id, *((row["from_name"], row["from_email"]) if row else ()))
+
+
+def _own_config(conn: sqlite3.Connection, row: sqlite3.Row) -> mailer.Smtp | None:
+    if not row["from_email"]:
         return None
     if row["use_shared"]:
         shared = mailer.smtp_settings(conn)

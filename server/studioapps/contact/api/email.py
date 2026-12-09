@@ -44,7 +44,7 @@ def test_account(conn: Db, who: WriteKey) -> dict[str, Any]:
     message = mailer.Message(
         to=config.from_email,
         subject="Contact: your email works",
-        text="This test came from Contact. Emails to clients will come from this address.",
+        text="This test came from Contact. Replies to your emails to clients will come to this address.",
     )
     try:
         mailer.send(config, [mailer.build(message, config)])

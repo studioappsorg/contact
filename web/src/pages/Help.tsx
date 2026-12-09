@@ -26,7 +26,7 @@ const TOPICS: Array<[string, string, preact.ComponentChildren]> = [
     <p>Emails are <strong>“Review first”</strong> unless you change them: on the day, a draft waits on Today for you to make it right for the person, then send or skip. A sequence stops when the person replies (if your mailbox is connected), is marked do-not-email, or you stop it.</p>
   </>],
   ['help-email', 'Email', <>
-    <p>Email goes from your own address. Set it up under <Link href="/account/email">Your email</Link>: Sending, then Replies so that answers show on the timeline and stop sequences.</p>
+    <p>With StudioHub, email is ready to use. Otherwise it goes from your own address: set it up under <Link href="/account/email">Your email</Link>. There, look at Sending, then Replies so that answers show on the timeline and stop sequences.</p>
   </>],
   ['help-apps', 'The other Studio apps', <>
     <p>Contact holds the people for all the Studio apps. Campaign, Ledger, Forms and Timekeeper tell it what happens (a quote, a booking, a form filled in), and it shows on the person's timeline. Set this up in Settings, under Studio apps.</p>

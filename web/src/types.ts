@@ -387,6 +387,8 @@ export interface SearchResults {
 
 export interface MailAccount {
   configured: boolean;
+  /** Behind StudioHub: it sends their emails, and replies come to from_email. */
+  through_hub?: boolean;
   use_shared: boolean;
   host?: string;
   port: number;

@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from studioapps import mail
-from studioapps.contact import digest, hub, tenancy
+from studioapps.contact import digest, hub, hubmail, tenancy
 from studioapps.contact.app import create_app
 from studioapps.contact.auth import create_key, parse_scopes
 from studioapps.contact.config import Settings
@@ -219,3 +219,51 @@ def test_taken_out_of_the_hub_the_last_values_are_editable(app: TestClient, behi
         assert found["general"] == OURS and found["locked"] == {}
         body = {**OURS, "currency": "AUD"}
         assert client.put("/api/v1/settings/general", json=body, headers=headers).json()["currency"] == "AUD"
+
+
+def test_emails_to_clients_go_through_the_hub(app: TestClient, monkeypatch: pytest.MonkeyPatch, fake_smtp: Any) -> None:
+    """Nothing to set up: they're from the business, and replies come to whoever sent it."""
+    provision(app)
+    sent: list[tuple[str, mail.Message]] = []
+    down = False
+
+    class Hub:
+        def __init__(self, account: str) -> None:
+            self.account = account
+
+        def send(self, message: mail.Message) -> None:
+            if down:
+                raise mail.MailError("Couldn't reach StudioHub")
+            sent.append((self.account, message))
+
+    monkeypatch.setattr(hubmail, "hub_sender", lambda settings, account: Hub(account))
+    account = app.get(f"{API}/mail-account", headers=person()).json()
+    assert account["configured"] and account["through_hub"] and account["from_email"] == "ada@example.com"
+    steps = {s["key"]: s["done"] for s in app.get(f"{API}/getting-started", headers=person()).json()["steps"]}
+    assert steps["email"]
+
+    jane = {"first_name": "Jane", "emails": [{"email": "jane@example.com"}]}
+    jane_id = app.post(f"{API}/people", json=jane, headers=person()).json()["id"]
+    email = {"person_id": jane_id, "subject": "Hello {{first_name}}", "body": "From {{my_email}}",
+             "cc": ["sam@example.com"]}  # fmt: skip
+    done = app.post(f"{API}/emails/send", json=email, headers=person())
+    assert done.status_code == 201, done.text
+    assert [(a, m.to) for a, m in sent] == [("acme", "jane@example.com"), ("acme", "sam@example.com")]
+    message = sent[0][1]
+    assert message.subject == "Hello Jane" and message.text.strip() == "From ada@example.com" and message.html
+    assert message.reply_to == "ada@example.com" and message.from_email == ""  # the hub fills that in
+
+    down = True
+    failed = app.post(f"{API}/emails/send", json=email, headers=person())
+    assert failed.status_code == 502 and "StudioHub" in failed.json()["detail"]
+
+    own = {"host": "smtp.x", "username": "ada", "password": "secret", "from_email": "ada@own.example"}
+    assert app.put(f"{API}/mail-account", json=own, headers=person()).json()["through_hub"] is False
+    assert app.post(f"{API}/emails/send", json=email, headers=person()).status_code == 201
+    assert len(fake_smtp.sent) == 1 and len(sent) == 2
+
+
+def test_without_the_hubs_email_people_set_up_their_own(app: TestClient) -> None:
+    provision(app)
+    send(app, through=False)
+    assert app.get(f"{API}/mail-account", headers=person()).json()["configured"] is False
