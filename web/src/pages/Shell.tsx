@@ -4,6 +4,7 @@
 import { openDrawer, Workspace } from '@studioapps/ui';
 import type { JSX } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
+import { RecordBox, recordPath, useScreen, type Opened } from '../recordbox';
 import { loadAccountSettings } from '../accountSettings';
 import { AppBar, HOME } from '../nav';
 import { match, navigate, usePath } from '../router';
@@ -33,23 +34,12 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/people/new', () => <People key="people" adding />],
   ['/people/import', () => <People key="people" />],
   ['/people/duplicates', () => <People key="people" />],
-  ['/people/:id/edit', (p) => <PersonDetail key={p.id} id={p.id!} editing />],
-  ['/people/:id', (p) => <PersonDetail key={p.id} id={p.id!} />],
-  ['/people/:id/:tab', (p) => <PersonDetail key={p.id} id={p.id!} />],
   ['/organisations', () => <Organisations key="organisations" />],
   ['/organisations/new', () => <Organisations key="organisations" adding />],
-  ['/organisations/:id/edit', (p) => <OrganisationDetail key={p.id} id={p.id!} editing />],
-  ['/organisations/:id', (p) => <OrganisationDetail key={p.id} id={p.id!} />],
-  ['/organisations/:id/:tab', (p) => <OrganisationDetail key={p.id} id={p.id!} />],
   ['/deals', () => <Deals key="deals" />],
   ['/deals/new', () => <Deals key="deals" adding />],
   ['/deals/list', () => <Deals key="deals" />],
-  ['/deals/:id/edit', (p) => <DealDetail key={p.id} id={p.id!} editing />],
-  ['/deals/:id', (p) => <DealDetail key={p.id} id={p.id!} />],
-  ['/deals/:id/:tab', (p) => <DealDetail key={p.id} id={p.id!} />],
   ['/sequences', () => <Sequences />],
-  ['/sequences/:id', (p) => <SequenceDetail key={p.id} id={p.id!} />],
-  ['/sequences/:id/:tab', (p) => <SequenceDetail key={p.id} id={p.id!} />],
   ['/settings', () => <SettingsPage />],
   ['/settings/:tab', () => <SettingsPage />],
   ['/users', () => <Users />],
@@ -58,6 +48,21 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/account/:tab', () => <Account />],
   ['/accounts', () => <AllAccounts />],
 ];
+
+/** A person, organisation, deal or sequence, in a box over its list. */
+function opened(path: string): Opened | null {
+  const lists: Array<[string, (id: string, editing: boolean) => JSX.Element]> = [
+    ['/people', (id, editing) => <PersonDetail id={id} editing={editing} />],
+    ['/organisations', (id, editing) => <OrganisationDetail id={id} editing={editing} />],
+    ['/deals', (id, editing) => <DealDetail id={id} editing={editing} />],
+    ['/sequences', (id) => <SequenceDetail id={id} />],
+  ];
+  for (const [list, show] of lists) {
+    const found = recordPath(path, list);
+    if (found) return { key: `${list}/${found.id}`, behind: list, show: () => show(found.id, found.rest === 'edit') };
+  }
+  return null;
+}
 
 /** Behind StudioHub the install's accounts are the hub's. */
 const NOT_BEHIND_HUB = new Set(['/accounts']);
@@ -74,9 +79,11 @@ function AccountScreens() {
   useEffect(() => {
     if (rawPath === '/') navigate(HOME, { replace: true });
   }, [rawPath]);
-  const path = rawPath === '/' ? HOME : rawPath;
+  const address = rawPath === '/' ? HOME : rawPath;
+  const record = opened(address);
+  const path = useScreen(address, record);
   const left = useNextSteps(path);
-  const right = useHelp(path);
+  const right = useHelp(address);
   const main = useRef<HTMLElement>(null);
   // On a computer this part scrolls, not the window, so a new screen starts at its top.
   useEffect(() => { main.current?.scrollTo(0, 0); openDrawer(null); }, [path]);
@@ -100,6 +107,7 @@ function AccountScreens() {
       <Workspace left={left} right={right}>
         <main class="content" ref={main}><div class="content__page">{page ?? <NotFound />}</div></main>
       </Workspace>
+      {record && <RecordBox key={record.key} onClose={() => navigate(path)}>{record.show()}</RecordBox>}
     </div>
   );
 }
