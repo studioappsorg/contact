@@ -56,7 +56,7 @@ export function useNextSteps(path: string): PanelContent {
 
 /** The few things that make Contact useful, until they're done (or hidden). */
 const SET_UP: Record<string, { title: string; detail: string; href: string; owners?: boolean }> = {
-  people: { title: 'Add your people', detail: 'One by one, or from a spreadsheet', href: '/people' },
+  people: { title: 'Add your people', detail: 'A few quick steps to start', href: '/welcome' },
   email: { title: 'Set up your email', detail: 'So you can write to people from here', href: '/account/email' },
   sequence: { title: 'Plan your follow-ups', detail: 'Emails and tasks, on the right days', href: '/sequences' },
   campaign: { title: 'Connect Campaign', detail: 'Keeps unsubscribes in step', href: '/settings/apps', owners: true },
@@ -247,6 +247,7 @@ const HELP: Array<[screen: RegExp, help: Help, alone?: true]> = [
   [/^\/users/, { good: ['Add people and change what they can do in StudioHub.'] }],
   [/^\/accounts/, { good: ['Each business here is kept completely apart.'] }],
   [/^\/help/, { good: ['Click a topic to read about it.'] }],
+  [/^\/welcome/, { good: ['Do these in order. It takes a few minutes.', 'You can change everything later.'] }],
 ];
 
 export function useHelp(path: string): PanelContent {

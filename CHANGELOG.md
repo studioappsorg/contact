@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.6
+
+- **More answers**, at the bottom of How to on every screen, opens Help.
+- **First steps**, straight after setting up and again from Help: your first person, your email (unless StudioHub sends it), and a follow-up sequence, each done on the page.
+
 ## 0.4.5
 
 - **Lists in popups fill the popup** instead of showing three rows, and nothing in a popup scrolls:

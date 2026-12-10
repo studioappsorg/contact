@@ -15,6 +15,7 @@ import { Account } from './Account';
 import { AllAccounts, NoAccount } from './Accounts';
 import { DealDetail, Deals } from './Deals';
 import { Help } from './Help';
+import { Welcome } from './Welcome';
 import { NotFound } from './NotFound';
 import { OrganisationDetail, Organisations } from './Organisations';
 import { People } from './People';
@@ -44,6 +45,7 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/settings/:tab', () => <SettingsPage />],
   ['/users', () => <Users />],
   ['/help', () => <Help />],
+  ['/welcome', () => <Welcome />],
   ['/account', () => <Account />],
   ['/account/:tab', () => <Account />],
   ['/accounts', () => <AllAccounts />],
