@@ -53,7 +53,7 @@ export function Help() {
         {TOPICS.map(([id, title, body]) => (
           <details key={id} class="card help__topic" name="help"><summary>{title}</summary>{body}</details>
         ))}
-        <p class="muted small">The API is described at <a href="api/docs" target="_blank" rel="noopener">api/docs</a>.</p>
+        <p class="muted small">Getting started again: <Link href="/welcome">the first steps</Link>. The API is described at <a href="api/docs" target="_blank" rel="noopener">api/docs</a>.</p>
       </div>
     </>
   );
