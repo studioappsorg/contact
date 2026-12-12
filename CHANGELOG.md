@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- **The Demo module's sample business** (StudioHub 0.10.0 and the Demo module): Contact loads
+  Swan River Yoga's people, workplaces, timeline, deals, tasks and follow-up sequences when
+  StudioHub asks (`GET` and `POST /_studio/accounts/{account}/demo[/load]`, format 1 from
+  studioappsorg/demo `docs/formats/contact.md`). Only into an empty account, or in place of the
+  sample data on a reset. Nothing is emailed or reported while loading. The manifest says
+  `"demo": {"format": 1}`.
+- Tests: the sequence tests no longer fail on weekends (their steps don't wait for Monday).
+
 ## 0.4.6
 
 - **More answers**, at the bottom of How to on every screen, opens Help.

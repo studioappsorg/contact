@@ -122,7 +122,9 @@ def test_rules_tag_stage_and_sequence(client: TestClient, fake_smtp: Any) -> Non
     )
     seq = client.post("/api/v1/sequences", json={"name": "Quote follow-up"}, headers=csrf).json()
     client.post(
-        f"/api/v1/sequences/{seq['id']}/steps", json={"type": "task", "task_title": "Call {{first_name}}"}, headers=csrf
+        f"/api/v1/sequences/{seq['id']}/steps",
+        json={"type": "task", "task_title": "Call {{first_name}}", "skip_weekends": False},  # not held to Monday
+        headers=csrf,
     )
     r = client.post(
         "/api/v1/integration-rules",

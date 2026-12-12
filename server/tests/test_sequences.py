@@ -55,8 +55,21 @@ def person(client: TestClient, csrf: dict[str, str], name: str = "Jane", email: 
     return pid
 
 
-THANKS = {"type": "email", "delay_days": 0, "subject": "Thanks {{first_name}}", "body": "Great to meet you."}
-CHECKIN = {"type": "email", "delay_days": 3, "subject": "Checking in", "body": "Any questions, {{first_name}}?"}
+# skip_weekends off: otherwise on a weekend the first email waits for Monday and the tests fail.
+THANKS = {
+    "type": "email",
+    "delay_days": 0,
+    "subject": "Thanks {{first_name}}",
+    "body": "Great to meet you.",
+    "skip_weekends": False,
+}
+CHECKIN = {
+    "type": "email",
+    "delay_days": 3,
+    "subject": "Checking in",
+    "body": "Any questions, {{first_name}}?",
+    "skip_weekends": False,
+}
 
 
 def run(settings: Settings, moment: datetime) -> dict[str, int]:
@@ -134,7 +147,7 @@ def test_auto_send_respects_business_hours(client: TestClient, settings: Setting
 
 def test_task_steps_and_report(client: TestClient, settings: Settings, fake_smtp: Any) -> None:
     csrf = setup(client)
-    seq = make_sequence(client, csrf, [{"type": "task", "task_title": "Call {{first_name}}"}])
+    seq = make_sequence(client, csrf, [{"type": "task", "task_title": "Call {{first_name}}", "skip_weekends": False}])
     a, b = person(client, csrf, "Ann", "ann@example.com"), person(client, csrf, "Bob", "bob@example.com")
     r = client.post("/api/v1/enrolments", json={"sequence_id": seq["id"], "person_ids": [a, b, a]}, headers=csrf).json()
     assert len(r["enrolled"]) == 2
