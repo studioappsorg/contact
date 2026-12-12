@@ -86,6 +86,8 @@ MANIFEST: dict[str, Any] = {
     "events": MANIFEST_EVENTS,
     # What automations can ask it to do (automation.py).
     "actions": MANIFEST_ACTIONS,
+    # It loads the Demo module's sample business (demo.py).
+    "demo": {"format": 1},
     # Figures for StudioHub's Home (design §7).
     "stats": [
         {"id": "people", "label": "People", "format": "number", "link": f"/{SLUG}/people"},
@@ -808,5 +810,52 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         finally:
             main.close()
         return Response(status_code=204 if changed else 404)
+
+    # The Demo module's sample business (demo.py; StudioHub README "Demo accounts").
+
+    @router.get("/accounts/{name}/demo", dependencies=signed)
+    def demo_status(name: str) -> dict[str, Any]:
+        from . import demo
+
+        account_id = _known_account(settings, name)
+        conn = connect(tenancy.place(settings, account_id).database_path)
+        try:
+            return {"empty": demo.is_empty(conn), "format": demo.FORMAT}
+        finally:
+            conn.close()
+
+    @router.post("/accounts/{name}/demo/load", dependencies=signed)
+    def demo_load(name: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Writes the account's sample records in one go. Without `replace` the account must be empty."""
+        from . import demo
+
+        account_id = _known_account(settings, name)
+        hub_ids: dict[str, str] = {str(k): str(v) for k, v in (body.get("people") or {}).items()}
+        staff = (body.get("records") or {}).get("staff") or []
+        users: dict[str, str] = {}
+        main = _main(settings)
+        try:
+            with transaction(main):
+                for member in staff:
+                    hub_id = hub_ids.get(member.get("key", ""))
+                    if hub_id and member.get("email"):
+                        users[member["key"]] = upsert_user(
+                            main, account_id, hub_id, member["email"], member.get("name", ""), "user"
+                        )
+        finally:
+            main.close()
+        conn = connect(tenancy.place(settings, account_id).database_path)
+        try:
+            with transaction(conn):
+                if body.get("replace"):
+                    demo.clear(conn)
+                elif not demo.is_empty(conn):
+                    raise ProblemError(409, "not-empty", "This account already has people in Contact")
+                try:
+                    return demo.load(conn, body, users)
+                except (demo.DemoError, KeyError, TypeError, ValueError) as exc:
+                    raise ProblemError(422, "bad-demo", "The sample data isn't valid", str(exc)) from exc
+        finally:
+            conn.close()
 
     return router
