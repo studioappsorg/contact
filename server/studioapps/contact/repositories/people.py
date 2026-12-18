@@ -226,7 +226,7 @@ def view(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
     result: dict[str, Any] = {
         "id": row["id"],
         "name": display_of(
-            row["first_name"], row["last_name"], row["display_name"], emails[0]["email"] if emails else None
+            row["first_name"], row["last_name"], row["display_name"], str(emails[0]["email"]) if emails else None
         ),
         **{k: row[k] for k in SCALARS},
         "source": row["source"],
